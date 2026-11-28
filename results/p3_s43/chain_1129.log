@@ -1,0 +1,51 @@
++ cd /mnt/e/world_model/id_vs_cape
++ PY=/home/yjy/miniconda3/envs/lawam/bin/python
++ mkdir -p results/p3_s43
++ date
+Sun Nov 29 03:09:14 CST 2026
++ /home/yjy/miniconda3/envs/lawam/bin/python train.py --arm cape --seed 43 --tag _s43
+/home/yjy/miniconda3/envs/lawam/lib/python3.10/site-packages/torch/nn/modules/transformer.py:385: UserWarning: enable_nested_tensor is True, but self.use_nested_tensor is False because encoder_layer.norm_first was True
+  warnings.warn(
+[cape_s43] trainable 25.2M | train 7993 / val 995 windows
+[cape_s43] step 2000 loss 0.3741 val 0.8415 cf 0.441/0.423 goal 0.875 state 0.40 swapwins 0.000
+[cape_s43] step 4000 loss 0.2733 val 0.6967 cf 0.408/0.410 goal 0.876 state 0.59 swapwins 0.000
+[cape_s43] step 6000 loss 0.2751 val 0.8731 cf 0.367/0.335 goal 0.855 state 0.46 swapwins 0.000
+[cape_s43] step 8000 loss 0.2439 val 0.7104 cf 0.359/0.308 goal 0.866 state 0.39 swapwins 0.036
+[cape_s43] step 10000 loss 0.0627 val 0.7576 cf 0.311/0.299 goal 0.845 state 0.66 swapwins 0.000
+[cape_s43] step 12000 loss 0.0666 val 0.7045 cf 0.325/0.303 goal 0.869 state 0.47 swapwins 0.000
+[cape_s43] step 14000 loss 0.0376 val 0.7514 cf 0.277/0.246 goal 0.878 state 0.32 swapwins 0.000
+[cape_s43] step 16000 loss 0.0151 val 0.8095 cf 0.270/0.179 goal 0.856 state 0.43 swapwins 0.000
+[cape_s43] step 18000 loss 0.0023 val 0.9304 cf 0.263/0.183 goal 0.862 state 0.38 swapwins 0.000
+[cape_s43] done 109.1 min -> /mnt/e/world_model/id_vs_cape/cache_v3/ckpt/cape_s43/final.pt
++ E1=0
++ /home/yjy/miniconda3/envs/lawam/bin/python eval_retrieval.py --arm cape --tag _s43
+/home/yjy/miniconda3/envs/lawam/lib/python3.10/site-packages/torch/nn/modules/transformer.py:385: UserWarning: enable_nested_tensor is True, but self.use_nested_tensor is False because encoder_layer.norm_first was True
+  warnings.warn(
+{"arm": "cape_s43", "n": 995, "protocol": "v2.3", "pool_sizes": [370, 304, 338, 298, 132, 172, 186, 190], "hit1": 0.2141, "hit5": 0.4864, "mrr": 0.3437, "macro_hit1": 0.2331, "macro_hit5": 0.5234}
++ E2=0
++ date
+Sun Nov 29 05:00:22 CST 2026
++ /home/yjy/miniconda3/envs/lawam/bin/python train.py --arm cape --no-swap --seed 43 --tag _noswap_s43
+/home/yjy/miniconda3/envs/lawam/lib/python3.10/site-packages/torch/nn/modules/transformer.py:385: UserWarning: enable_nested_tensor is True, but self.use_nested_tensor is False because encoder_layer.norm_first was True
+  warnings.warn(
+[cape_noswap_s43] trainable 25.2M | train 7993 / val 995 windows
+[cape_noswap_s43] step 2000 loss 0.2854 val 0.5745 cf 0.613/0.624 goal 0.903 state 0.40 swapwins 0.100
+[cape_noswap_s43] step 4000 loss 0.2592 val 0.3749 cf 0.573/0.586 goal 0.895 state 0.59 swapwins 0.034
+[cape_noswap_s43] step 6000 loss 0.1853 val 0.4954 cf 0.502/0.489 goal 0.867 state 0.46 swapwins 0.143
+[cape_noswap_s43] step 8000 loss 0.1396 val 0.3481 cf 0.542/0.562 goal 0.857 state 0.39 swapwins 0.107
+[cape_noswap_s43] step 10000 loss 0.0295 val 0.4173 cf 0.480/0.443 goal 0.873 state 0.66 swapwins 0.000
+[cape_noswap_s43] step 12000 loss 0.1149 val 0.3846 cf 0.483/0.471 goal 0.874 state 0.47 swapwins 0.000
+[cape_noswap_s43] step 14000 loss 0.0229 val 0.4359 cf 0.449/0.365 goal 0.895 state 0.32 swapwins 0.000
+[cape_noswap_s43] step 16000 loss 0.0022 val 0.4681 cf 0.440/0.370 goal 0.840 state 0.43 swapwins 0.000
+[cape_noswap_s43] step 18000 loss 0.0026 val 0.4931 cf 0.415/0.346 goal 0.873 state 0.38 swapwins 0.000
+[cape_noswap_s43] done 84.9 min -> /mnt/e/world_model/id_vs_cape/cache_v3/ckpt/cape_noswap_s43/final.pt
++ E3=0
++ /home/yjy/miniconda3/envs/lawam/bin/python eval_retrieval.py --arm cape --tag _noswap_s43
+/home/yjy/miniconda3/envs/lawam/lib/python3.10/site-packages/torch/nn/modules/transformer.py:385: UserWarning: enable_nested_tensor is True, but self.use_nested_tensor is False because encoder_layer.norm_first was True
+  warnings.warn(
+{"arm": "cape_noswap_s43", "n": 995, "protocol": "v2.3", "pool_sizes": [370, 304, 338, 298, 132, 172, 186, 190], "hit1": 0.2362, "hit5": 0.5116, "mrr": 0.3688, "macro_hit1": 0.2713, "macro_hit5": 0.5573}
++ E4=0
++ date
+Sun Nov 29 06:27:00 CST 2026
++ echo 'RESULT cape_s43: train=0 eval=0  cape_noswap_s43: train=0 eval=0'
+RESULT cape_s43: train=0 eval=0  cape_noswap_s43: train=0 eval=0
