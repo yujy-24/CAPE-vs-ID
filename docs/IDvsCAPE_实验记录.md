@@ -529,3 +529,28 @@ macro Hit@1 差 +3.8pt、Hit@5 差 +2.5pt、MRR 差 +2.5pt，全部同向。
 **判决（按预登记标准）**：差值符号为正 → **结论 2 方向成立**（去"动作替换负例"两个种子均更优）。但幅度 6.1→2.2pt 收窄过半，且 cape 臂本身的种子间波动（0.192→0.214，约 2.2pt）与 seed43 的效应量同量级——RESULTS_v2.3.md 结论 2 的表述应由"+6.1 个百分点（约 3σ）"改为"**两种子同向，平均 +4.2pt（单种子 +2.2 ~ +6.1pt）**"，避免给出过窄的效应量。训练时长：cape 109.1 分钟 / 消融版 84.9 分钟（RTX 4070）。
 
 ；上次暂停原因存档：cape_s43 起步数分钟后被宿主内存不足时 Claude Code 的后台任务回收机制中止（训练本身无错；前两次启动失败原因：①`$PY` 变量经 Git Bash→wsl.exe 双层转译变空（train.py: command not found），②裸 `/mnt/e/...` 参数被 MSYS 改写为 Windows 路径。现修复版脚本 `run_p3_s43.sh` 已就位，日志落 E: 盘 `results_p3_s43_harness.log`，一条命令可重启：`wsl.exe -d Ubuntu-24.04 bash -c "bash /mnt/e/world_model/id_vs_cape/run_p3_s43.sh > /mnt/e/world_model/id_vs_cape/results_p3_s43_harness.log 2>&1"`。完成后仍按预登记标准补记判决。
+
+## 二十四、架构切换立项：V-JEPA Policy 官方复现（2026-11-30，预注册）
+
+**背景**：学长建议（11-30）将项目架构切换为 V-JEPA Policy（arXiv:2609.37250v2，清华等，19 页已全文精读；此前 11-29 检索发现，见 reading_list §2 新条目）。任务：考察可行性→可行则动工；优先官方代码、完整还原机制、复现后自测运行。
+
+**论文机制（全文读毕，含附录 A.2/D/E/F）**：
+- 架构 = 冻结 V-JEPA 2.1 ViT-L（304M，潜空间定义者）+ 指令条件未来潜变量预测器（24 层/宽 1024/16 头/3D RoPE+视图嵌入，~0.5B）+ flow-matching 动作专家（24 层/宽 512/SwiGLU/AdaRMS 时间调制，~0.1B）；MoT 耦合：专家 query 联合注意 [预测器逐层上下文 KV（键保 RoPE、值不旋转）；自身动作 token]，预测器不可见动作 token；两者各自 cross-attn 冻结 T5-XXL 指令 token + 本体状态 token。
+- 数据形态（LIBERO，官方 launcher 实测参数）：视频窗口 = range(-4,33,4) 共 10 帧 = 1 上下文 tubelet（-4,0）+ 4 未来 tubelet（4..32，间隔 4 控制步）；动作块 32 步/7 维；状态仅当前帧（packed48：48 维+48 有效位）；两独立 224 视图；quantile 归一化。
+- 损失 = L_action（flow matching，目标 a−ε）+ 1.0·L_future（预测未来潜变量 vs 冻结编码器目标，L1）；动作损失经上下文接口 Cϕ 反传塑造预测器。推理 = imagine-then-act：预测器单次前向缓存 Cϕ → 专家 10 步 Euler。
+- 训练配方：AdamW lr 1e-4 峰值/5% 线性预热/余弦衰减，全局批 128（=GPU数×批×累积，积守恒可换拓扑），21,360 步=10 epochs，bf16，激活检查点 8 块；seed 7。数据 = 1,693 条 replay 过滤示范（openvla/modified_libero_rlds 转换）。
+- 关键结果：From Scratch LIBERO 97.25 / LIBERO-Plus 79.25；DROID 预测器预训练版 98.7 / 91.5；消融：去未来损失 92.55/65.86、去未来 query 91.65/68.81（未来潜变量监督是承重墙）；推理 178ms/4.66GiB@4090。
+
+**可行性考察结论（2026-11-30 全部实测核实）**：
+1. 官方代码已放出且完整（github.com/breez3young/VJEPA-Policy release 分支，MIT）：训练入口/launcher/T5 缓存构建/评测 harness（websocket 服务端+LIBERO 客户端+覆盖数校验）/测试齐备；有 agent-skills 文档。**checkpoint 未发布**（三个复选框均未勾），必须自训。
+2. 资产全部可得：编码器 dl.fbaipublicfiles.com/vjepa2/vjepa2_1_vitl_dist_vitG_384.pt（5.15GB，直连已验证 200）；数据 openvla/modified_libero_rlds（4 套件 ~13GB，object 2.82G/10 3.66G，hf-mirror 可下）→ openpi convert 脚本产出 4 个 `<suite>_no_noops_1.0.0_lerobot` 目录（正是官方文档要的目录名）；T5-XXL google/t5-v1_1-xxl 建一次性 128-token 缓存；LIBERO 仿真 robosuite 1.4.1+MuJoCo 3.2.3。
+3. 算力映射：本机 4070=转换/冒烟（MAX_STEPS=20）/推理服务（4.66GiB 够）；单 4090=全量训练（批 8×累积 16 或 16×8，估 2~4 天）；学长 4×4090=12~24h（优先）。评测 2000 episodes 单卡数小时。
+4. **阻塞项**：并行 4090 容器自 11-24 起停机（SSHPiper 代理在、后端会话被掐，11-30 实测复现），重启需网页控制台操作；期间本机先行冒烟与备料。
+
+**预注册复现协议（From Scratch 变体，判读标准先立）**：
+- 主复现目标：LIBERO 四套件 40 任务×50 episodes 成功率（官方 evaluate_policy.sh，seed 7、replan 16、stride 4）；论文值 97.25。
+- 判读带：≥95.0 视为复现成功；93.0~95.0 视为"方向复现、绝对值有差"需查（数据版本/训练步数/硬件差异）；<90.0 视为复现失败，排障后才可谈架构切换后的研究改造。
+- 冒烟闸门（顺序制）：①20 步管线冒烟（loss 有限下降、无 NaN）②10-episode 评测冒烟（服务端-客户端-评分链全通）③全量训练④1 suite×10 trials 中检⑤全量 2000 episodes 评测。
+- 训练产物三件套（checkpoint+dataset_stats+配置）与编码器/缓存溯源一并入档；改动官方代码零容忍——任何 diff 单独记录于本日志。
+
+**执行计划**：本机备料（克隆代码→RLDS 下载→LeRobot 转换→T5 缓存→4070 冒烟）与容器恢复（用户网页控制台重启 / 或学长 4×4090 落实）并行；容器恢复后全量训练。研究改造（我们的监督源问题如何嫁接此架构）待复现成功后与学长定。
