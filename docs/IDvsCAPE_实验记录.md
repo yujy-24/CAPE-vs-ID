@@ -554,3 +554,18 @@ macro Hit@1 差 +3.8pt、Hit@5 差 +2.5pt、MRR 差 +2.5pt，全部同向。
 - 训练产物三件套（checkpoint+dataset_stats+配置）与编码器/缓存溯源一并入档；改动官方代码零容忍——任何 diff 单独记录于本日志。
 
 **执行计划**：本机备料（克隆代码→RLDS 下载→LeRobot 转换→T5 缓存→4070 冒烟）与容器恢复（用户网页控制台重启 / 或学长 4×4090 落实）并行；容器恢复后全量训练。研究改造（我们的监督源问题如何嫁接此架构）待复现成功后与学长定。
+
+### 二十四.5、算力变故：4090 不可用，全流程本机化（2026-11-30 晚）
+
+**变故**：4090 容器资源收回（含学长 4×4090 通道），项目仅剩本机 RTX 4070 12GB / WSL 15GB RAM / E: 350GB。container_setup.sh 标注 SHELVED 存档（资产布局不变，大机器回归即用）。
+
+**影响与对策（逐项）**：
+1. **T5 缓存构建**：官方 CLI fp32 加载 encoder ≈19GB RAM，本机装不下 → 新辅助脚本 `build_t5_cache_local.py`：4070 bf16 编码（encoder 4.75B→9.5GB VRAM）→ `context.float()` 存盘；prompt 集合直接调用官方 `read_prompts`（零逻辑分叉），payload/哈希/文件名/原子写/逐条校验全部同构官方 `encode_prompts`。**数值声明：与官方 fp32 产物存在 ~1e-3 相对差**（bf16 编码舍入），dtype/shape/哈希完全一致；若将来上大机器可用官方 CLI 重建精确版。官方源码零改动，此为 diff-1（辅助脚本，非改动官方文件）。
+2. **训练降配零代码 diff**：实测官方 `configs/recipes/libero.env` 全部 `${VAR:-default}`，launcher 仅校验 `NUM_GPUS×BATCH×ACCUM == GLOBAL_BATCH_SIZE`（该值也可 env 覆盖）→ 本机档只需环境变量。静态显存账：trainable 0.6B ≈ 9.6GB（fp32 master 2.4 + AdamW m/v 4.8 + bf16 参数与梯度 2.4）+ 激活 → 12GB 需 BATCH 1~2、激活检查点 8→24 块（`ACTIVATION_CHECKPOINTING_BLOCKS` 官方旋钮）、`NUM_WORKERS` 8→4（RAM 上限）。辅助脚本 `local_train.sh`（smoke 档 GBS=2×B1×A2×20 步 / full 档默认 GBS=32×B2×A16）。
+3. **训练规模降档（预注册修订）**：full 21360×GBS128 = 273 万样本，4070 吞吐下预计 1.5~3 周不现实 → "本机复现版"候选 GBS=32（官方 lr 1e-4 不动，最少差异原则）、总步数待冒烟实测 s/step 后定（目标≤3 天连跑）；**判读带相应降档待与学长确认**（候选：≥90 成功 / 85~90 方向复现 / <80 失败），所有配置差异（GBS、步数、检查点块数、bf16 缓存）在结果表中显式标注。
+4. **评测**：本机 robosuite 1.4.1+MuJoCo 3.2.3 LIBERO 闭环 = 11-24 既定路线，不受影响。
+5. **风险**：WSL 内存回收器杀后台长训练（历史坑，见 memory）→ full 档启动前与用户确认挂机条件；训练日志与产物全部落 E:（`/mnt/e/world_model/vjepa_policy/runs/`）。
+
+**进行中（11-30 晚快照）**：RLDS 下载 39/105 文件（5.5G/13G）；conda 环境 torch cu126 764MB 下载中；T5-XXL 44.5GB 下载中（大文件 1.5G+）。三者本机路线全部需要，不受变故影响继续。编码器已下载核验（5,151,198,524 B 精确）。
+
+**下一步序列**：env 就绪→装 tensorflow/tfds→跑仓库 CPU 契约测试（pytest tests/ + check_environment.py）→encoder torch-load 核验；RLDS 就绪→convert_rlds_to_lerobot.py 转换 4 目录（1,693 episodes 对账）；T5+转换就绪→build_t5_cache_local.py 建缓存→local_train.sh smoke（实测显存峰与 s/step）→外推定 full 档步数→评测链冒烟。
