@@ -578,3 +578,4 @@ macro Hit@1 差 +3.8pt、Hit@5 差 +2.5pt、MRR 差 +2.5pt，全部同向。
 - **转换脚本 3 处适配修复**（辅助脚本自身 bug，官方源码零改动）：①lerobot 0.3.x import 路径 `lerobot.datasets.lerobot_dataset`；②`add_frame(frame, task=...)` task 为独立参数；③resume 判据改 `.conversion_done` 完成标记（原 `isdir(info.json)` 恒 False + 0.1.x 旧 meta 结构假设）。
 - **全量转换启动**（~16 帧/s，1,693 episodes 估 ~8h，后台 bx2t8i6qv，日志 convert.log）：smoke 已验证 episode 1-3（214/284/345 帧）正常写 parquet+视频；中断残留 partial 由 rmtree+标记机制自愈。
 - 在跑：T5-XXL 下载（继续）、全量转换。下一步不变：转换完对账 4 目录 episodes 总数=1,693 → T5 缓存 → 冒烟。
+- **内存回收器杀双后台（教训）**：T5 下载（27G/44.5G 已落盘，续传不浪费）与全量转换（仅 9/1693 episodes，resume 自愈）同时在 WSL 跑触发系统内存临界，两个任务均被回收。**修正：重启时两者必须串行（先转换、后 T5）**——WSL 15GB RAM 撑不住两个重活并行。
