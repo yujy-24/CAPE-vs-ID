@@ -21,15 +21,13 @@ RAW_SUITES = [
 
 def convert_one(raw_dataset_name: str, rlds_dir: str, out_dir: str) -> None:
     import tensorflow_datasets as tfds
-    from lerobot.common.datasets.lerobot_dataset import LeRobotDataset
+    from lerobot.datasets.lerobot_dataset import LeRobotDataset
 
     out_name = f"{raw_dataset_name}_1.0.0_lerobot"
     out_path = os.path.join(out_dir, out_name)
-    if os.path.isdir(os.path.join(out_path, "meta", "info.json")):
-        n_eps = len([
-            f for f in os.listdir(os.path.join(out_path, "meta", "episodes")) if f.endswith(".json")
-        ]) if os.path.isdir(os.path.join(out_path, "meta", "episodes")) else -1
-        print(f"[skip] {out_name} already present (episodes dir entries: {n_eps})")
+    if os.path.isfile(os.path.join(out_path, ".conversion_done")):
+        n_eps = sum(1 for _ in open(os.path.join(out_path, "meta", "episodes.jsonl")))
+        print(f"[skip] {out_name} already converted ({n_eps} episodes)")
         return
     if os.path.isdir(out_path):
         shutil.rmtree(out_path)  # unfinished partial from an interrupted run
@@ -58,13 +56,15 @@ def convert_one(raw_dataset_name: str, rlds_dir: str, out_dir: str) -> None:
                     "wrist_image": step["observation"]["wrist_image"],
                     "state": step["observation"]["state"],
                     "actions": step["action"],
-                    "task": step["language_instruction"].decode(),
-                }
+                },
+                task=step["language_instruction"].decode(),
             )
         dataset.save_episode()
         n += 1
         print(f"  {raw_dataset_name}: episode {n}", flush=True)
     print(f"[done] {out_name}: {n} episodes -> {out_path}")
+    from pathlib import Path
+    Path(out_path, ".conversion_done").touch()
 
 
 if __name__ == "__main__":

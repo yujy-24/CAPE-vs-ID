@@ -569,3 +569,12 @@ macro Hit@1 差 +3.8pt、Hit@5 差 +2.5pt、MRR 差 +2.5pt，全部同向。
 **进行中（11-30 晚快照）**：RLDS 下载 39/105 文件（5.5G/13G）；conda 环境 torch cu126 764MB 下载中；T5-XXL 44.5GB 下载中（大文件 1.5G+）。三者本机路线全部需要，不受变故影响继续。编码器已下载核验（5,151,198,524 B 精确）。
 
 **下一步序列**：env 就绪→装 tensorflow/tfds→跑仓库 CPU 契约测试（pytest tests/ + check_environment.py）→encoder torch-load 核验；RLDS 就绪→convert_rlds_to_lerobot.py 转换 4 目录（1,693 episodes 对账）；T5+转换就绪→build_t5_cache_local.py 建缓存→local_train.sh smoke（实测显存峰与 s/step）→外推定 full 档步数→评测链冒烟。
+
+### 二十四.6、本机管线贯通进展（2026-11-30 深夜）
+
+- **RLDS 下载完成**：105/105 文件 9.6GB（10: 3.5G / goal: 1.8G / object: 2.7G / spatial: 1.8G），snapshot 完整性校验通过。
+- **环境就绪**：WSL conda env `vjepa-policy`（py3.10 + torch 2.6.0+cu126，CUDA ✓ = RTX 4070 Laptop 12GB，吞吐按笔记本版再打 9 折预期）；lerobot 0.3.3 / tf 2.21 / tfds 4.9.10 装齐；官方 `check_environment.py` ok。
+- **CRLF 环境修复**：官方仓库工作副本经 Windows 拷贝后行尾成 CRLF，launcher `set -euo pipefail\r` 报 invalid option（4 个契约测试失败）→ 全目录刷回 LF（还原仓库原状、非内容改动）→ **契约测试 17/17 通过**。
+- **转换脚本 3 处适配修复**（辅助脚本自身 bug，官方源码零改动）：①lerobot 0.3.x import 路径 `lerobot.datasets.lerobot_dataset`；②`add_frame(frame, task=...)` task 为独立参数；③resume 判据改 `.conversion_done` 完成标记（原 `isdir(info.json)` 恒 False + 0.1.x 旧 meta 结构假设）。
+- **全量转换启动**（~16 帧/s，1,693 episodes 估 ~8h，后台 bx2t8i6qv，日志 convert.log）：smoke 已验证 episode 1-3（214/284/345 帧）正常写 parquet+视频；中断残留 partial 由 rmtree+标记机制自愈。
+- 在跑：T5-XXL 下载（继续）、全量转换。下一步不变：转换完对账 4 目录 episodes 总数=1,693 → T5 缓存 → 冒烟。
