@@ -57,7 +57,8 @@ python convert_rlds_to_lerobot.py --rlds_dir data/rlds --out_dir data/libero_ler
 
 ## 权重线
 
-- encoder：`https://dl.fbaipublicfiles.com/vjepa2/vjepa2_1_vitl_dist_vitG_384.pt`（5,151,198,524 B，下完对字节数；SHA256 `7ea9b7cb4a75d10644a8a8d42cff9e177b10dca8f02173f0eaf2b0bed82838c6`，接收本机拷贝版后 `sha256sum` 核对）
+- **云盘直下（推荐，省下载）**：[清华云盘 v-jepa policy 目录](https://cloud.tsinghua.edu.cn/d/fe99fb6fd8664eaa9c40/)，含 `vjepa2_1_vitl_dist_vitG_384.pt`（+`.sha256` 校验文件）与 `rlds.tar`（RLDS 四套件原始数据打包，`tar -xf rlds.tar` 恢复 `rlds/` 目录）。
+- encoder 备用直链：`https://dl.fbaipublicfiles.com/vjepa2/vjepa2_1_vitl_dist_vitG_384.pt`（5,151,198,524 B；SHA256 `7ea9b7cb4a75d10644a8a8d42cff9e177b10dca8f02173f0eaf2b0bed82838c6`，收到后 `sha256sum` 核对）
 - T5-XXL：`bash dl_t5.sh`（44.5GB，仅缓存构建用；构建脚本 `build_t5_cache_local.py` 用 bf16 编码+fp32 存盘，RAM>15GB 的机器可改用官方 CLI 精确版）
 
 ## 已踩平的坑（按出现顺序）
