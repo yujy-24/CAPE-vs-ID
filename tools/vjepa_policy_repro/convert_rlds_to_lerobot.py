@@ -43,8 +43,8 @@ def convert_one(raw_dataset_name: str, rlds_dir: str, out_dir: str) -> None:
             "state": {"dtype": "float32", "shape": (8,), "names": ["state"]},
             "actions": {"dtype": "float32", "shape": (7,), "names": ["actions"]},
         },
-        image_writer_threads=10,
-        image_writer_processes=5,
+        image_writer_threads=8,
+        image_writer_processes=2,
     )
     raw = tfds.load(raw_dataset_name, data_dir=rlds_dir, split="train")
     n = 0
