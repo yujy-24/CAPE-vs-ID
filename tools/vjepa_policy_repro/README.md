@@ -3,15 +3,24 @@
 目标、机制、预注册协议见 `docs/IDvsCAPE_实验记录.md` §二十四（先读再动手）。
 本目录是可在任意 Linux/WSL 机器复跑的全部辅助脚本，官方仓库源码零改动。
 
-## 分工现状（2026-11-30 定：数据线全部在队友机器跑，本机专职训练+评测）
+## 分工现状（2026-11-30 定：**训练评测也全在队友机器**，本机=仓库/记录/分析）
 
 | 环节 | 资源需求 | 负责 |
 |---|---|---|
 | RLDS 下载 | 磁盘 10GB + 网络 | **队友**（dl_all.sh，~30min） |
 | RLDS→LeRobot 转换 | CPU + ~8GB RAM，~5h | **队友**（convert_rlds_to_lerobot.py） |
 | T5 缓存构建 | 显存 ≥12GB 或 RAM ≥24GB | **队友**（见下） |
-| 训练（降配） | 12GB NVIDIA GPU | 本机 4070 |
-| 评测 | GPU + robosuite | 本机 |
+| 训练 | GPU（按显存分档，见下） | **队友** |
+| 评测 2000 episodes | GPU + robosuite 1.4.1 | **队友** |
+
+> 本机实测 4070 Laptop **8GB**（非 12GB）：0.6B 可训练参数静态开销 ~9.6GB 装不下，本机训练不可行（记录 §24.8）。
+
+**训练档位（队友按显存对号入座，`local_train.sh` 全部参数 env 可覆盖）**：
+- **显存 ≥24GB（如 4090）→ 优先官方全量配方，不降档**：
+  `NUM_GPUS=1 BATCH_SIZE=8 GRAD_ACCUM=16 MAX_STEPS=21360 ACTIVATION_CHECKPOINTING_BLOCKS=8`
+  复现判读带用预注册原版：≥95.0 成功 / 93.0~95.0 方向复现 / <90.0 失败
+- **显存 12~16GB → 降配档**：`BATCH_SIZE=2 GRAD_ACCUM=16 GLOBAL_BATCH_SIZE=32 MAX_STEPS=<按吞吐定> ACTIVATION_CHECKPOINTING_BLOCKS=24 NUM_WORKERS=4`，lr 1e-4 不动；判读带降档（候选 ≥90 / 85~90 / <80，与学长确认后生效）
+- 冒烟先行：任何档位先 `MAX_STEPS=20` 跑通全链路（loss 有限、无 NaN）再上全量
 
 **T5 缓存构建（队友机器二选一）**：
 - RAM ≥24GB：**优先官方 CLI（数值精确）**：
