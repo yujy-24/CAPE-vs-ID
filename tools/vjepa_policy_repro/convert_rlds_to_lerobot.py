@@ -30,7 +30,14 @@ def convert_one(raw_dataset_name: str, rlds_dir: str, out_dir: str) -> None:
         print(f"[skip] {out_name} already converted ({n_eps} episodes)")
         return
     if os.path.isdir(out_path):
-        shutil.rmtree(out_path)  # unfinished partial from an interrupted run
+        try:
+            shutil.rmtree(out_path)  # unfinished partial from an interrupted run
+        except OSError:
+            # Windows AV/indexer can hold a transient handle on the dir itself
+            # after rmtree emptied it; an empty husk is safe to reuse.
+            leftover = [f for _, dirs, files in os.walk(out_path) for f in dirs + files]
+            if leftover:
+                raise
 
     dataset = LeRobotDataset.create(
         repo_id=out_name,
@@ -38,8 +45,8 @@ def convert_one(raw_dataset_name: str, rlds_dir: str, out_dir: str) -> None:
         robot_type="panda",
         fps=10,
         features={
-            "image": {"dtype": "image", "shape": (256, 256, 3), "names": ["height", "width", "channel"]},
-            "wrist_image": {"dtype": "image", "shape": (256, 256, 3), "names": ["height", "width", "channel"]},
+            "image": {"dtype": "video", "shape": (256, 256, 3), "names": ["height", "width", "channel"]},
+            "wrist_image": {"dtype": "video", "shape": (256, 256, 3), "names": ["height", "width", "channel"]},
             "state": {"dtype": "float32", "shape": (8,), "names": ["state"]},
             "actions": {"dtype": "float32", "shape": (7,), "names": ["actions"]},
         },
