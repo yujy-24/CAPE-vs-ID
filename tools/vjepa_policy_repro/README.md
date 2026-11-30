@@ -3,15 +3,25 @@
 目标、机制、预注册协议见 `docs/IDvsCAPE_实验记录.md` §二十四（先读再动手）。
 本目录是可在任意 Linux/WSL 机器复跑的全部辅助脚本，官方仓库源码零改动。
 
-## 分工现状
+## 分工现状（2026-11-30 定：数据线全部在队友机器跑，本机专职训练+评测）
 
-| 环节 | 资源需求 | 状态（11-30） |
+| 环节 | 资源需求 | 负责 |
 |---|---|---|
-| RLDS 下载 | 磁盘 10GB + 网络 | 本机完成（队友可自跑，~30min） |
-| RLDS→LeRobot 转换 | 纯 CPU + ~8GB RAM，~6h | **本机进行中，可分担** |
-| T5 缓存构建 | 12GB 显存或大 RAM | 本机待转换后跑 |
-| 训练（降配） | ≥12GB NVIDIA GPU | 本机 4070 冒烟后定档 |
-| 评测 | GPU + robosuite | 待训练 |
+| RLDS 下载 | 磁盘 10GB + 网络 | **队友**（dl_all.sh，~30min） |
+| RLDS→LeRobot 转换 | CPU + ~8GB RAM，~5h | **队友**（convert_rlds_to_lerobot.py） |
+| T5 缓存构建 | 显存 ≥12GB 或 RAM ≥24GB | **队友**（见下） |
+| 训练（降配） | 12GB NVIDIA GPU | 本机 4070 |
+| 评测 | GPU + robosuite | 本机 |
+
+**T5 缓存构建（队友机器二选一）**：
+- RAM ≥24GB：**优先官方 CLI（数值精确）**：
+  `python -m vjepa_policy.text_embeddings --dataset-dir <四个转换目录> --cache-dir cache/libero_t5 --model-name <本地t5-v1_1-xxl路径> --device cpu`
+- 显存 ≥12GB 但 RAM 不足：`build_t5_cache_local.py`（bf16 编码+fp32 存盘，与官方差 ~1e-3 相对，已记录）
+
+**交付物（回传本机）**：
+1. `data/libero_lerobot/` 四目录（~20GB）：网盘/直传/HF 私有 dataset 均可
+2. `cache/libero_t5/`（~100MB 小文件，几十个 .pt）：可随数据一起打包
+3. 交付前自检：四目录 episodes 总数 = 1,693；每集有 mp4；`meta/tasks.jsonl` 非空
 
 ## 环境搭建（一次性）
 
