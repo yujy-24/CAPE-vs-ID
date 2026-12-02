@@ -43,6 +43,6 @@
 | 12-01 10:07–10:14 | 单卡 20 步冒烟 | `completed` | B8×累积16、预测器激活检查点 24 层；`exit_code=0`、`checkpoint_step000020.pt` 2,408,915,950 字节。 |
 | 12-01 10:38 | 单卡 21,360 步正式训练 | `started` | 官方提交 `d0e75c4`、seed 7、全局批128；12-02 09:17 用户贴出 step 4720、loss 0.3659。改配前最后检查点与停止状态待回传。 |
 | 12-02 09:47–09:50 | 四卡 20 步冒烟 | `training-loop-finished` | 4×B8×累积4；日志为 `training finished at step=20`，但 `exit_code` 和检查点文件未贴出。 |
-| 12-02，时刻待补 | 四卡 21,360 步续训 | `started; progress reported` | 用户报告已到 8000 步；`[resume]` 行、step 8000 指标及检查点 SHA-256 待核验。**不得标记为 completed/evaluated。** |
+| 12-02 09:59 启动；15:22 观测 | 四卡 21,360 步续训 | `started; progress observed` | `runs/full_4gpu_seed7_20261202T015921Z`，已观测 step 8170：loss 0.3442、cos_sim 0.9061；相邻日志实际约 0.215 step/s。`[resume]` 行、step 8000 指标及检查点 SHA-256 待核验。**不得标记为 completed/evaluated。** |
 
 四卡续训会重置 AdamW 动量和数据流位置；日志 `step/s` 在恢复后初期虚高。正式运行完成及闭环评测后分别补记 `completed`、`evaluated`。
