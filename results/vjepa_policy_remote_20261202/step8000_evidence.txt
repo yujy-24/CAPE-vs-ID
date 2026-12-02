@@ -1,0 +1,13 @@
+Source: user-pasted terminal output from the rented 4x RTX 4090 instance, 2026-12-02 (UTC+8).
+Run directory: /root/shared-nvme/vjepa_policy/runs/full_4gpu_seed7_20261202T015921Z
+
+$ ls -lh "$RUN_DIR/checkpoint_step008000.pt"
+-rw-r--r-- 1 root root 2.3G Dec  2 15:08 /root/shared-nvme/vjepa_policy/runs/full_4gpu_seed7_20261202T015921Z/checkpoint_step008000.pt
+
+$ sha256sum "$RUN_DIR/checkpoint_step008000.pt"
+262b0471eb14cb71fa94f1ba0a03f3cac98ec1f36f61451095c0442510b3b627  /root/shared-nvme/vjepa_policy/runs/full_4gpu_seed7_20261202T015921Z/checkpoint_step008000.pt
+
+$ grep -F 'step=8000/21360' "$RUN_DIR/train.log" | tail -n 1
+[INFO    ][2026-12-02 15:08:55][vjepa_policy.trainer][train                    ] step=8000/21360 loss=0.3483 (world=0.2927 action=0.0557) cos_sim=0.9018 grad_norm=0.440 lr=7.39e-05 0.43 step/s
+
+The displayed 0.43 step/s uses the trainer's resumed-run formula and is not a reliable interval throughput estimate. The raw checkpoint remains on the rented shared disk and is not stored in Git.
