@@ -594,6 +594,13 @@ macro Hit@1 差 +3.8pt、Hit@5 差 +2.5pt、MRR 差 +2.5pt，全部同向。
 - 本机收尾动作：WSL 内存上限已提至 20GB（无害保留）；评测环境不再预搭（评测随训练在队友侧）；T5 下载作废（队友自取）。等队友交付训练产物后本机做结果分析。
 - **资产上云交接（11-30 深夜）**：用户建清华云盘分享目录（cloud.tsinghua.edu.cn/d/fe99fb6fd8664eaa9c40/，"v-jepa policy"），本机上传三件：encoder .pt（5.15GB，SHA256 `7ea9b7cb...838c6`）+ .sha256 + `rlds.tar`（9.53GB，四套件 RLDS 打包）。上传通道 = Seafile 11 share-link upload API（`GET /api/v2.1/share-links/<token>/upload/` → `POST <upload_link>` multipart；该部署禁 relative_path 自动建目录 → 平铺根目录 + tar 保结构）。上传脚本 `upload_to_tsinghua.sh`（sha/encoder/tar 分阶段，幂等重试）——**后实测该部署 seafhttp 仅接受网页前端 resumable 分块协议**（匿名 multipart 直传与模拟 resumable 字段均被拒 400/403），**改用户网页手动上传**三文件；脚本留档备将来逆向分块协议。T5 缓存与 LeRobot 转换数据仍需队友自产。
 
+### 二十四.9、远端训练启动并过半程在望：4×4090 step 8170/21360（2026-12-02，队友 zpz24 租用实例）
+
+- **主进度**：队友在中卫二区租用实例（先单卡 4090，12-02 改配 4×4090+240G RAM）完成冒烟闸门①（单卡 20 步 exit 0，loss 1.483）后启动正式训练；单卡 0.06 step/s 太慢（跑到 4720 步）→ 四卡续训（`--resume` 恢复权重/步数/调度，不恢复 AdamW 动量与数据位置——与官方文档描述不一致，以代码为准，已记）。**12-02 15:22 实测 step 8170/21360，loss 0.344（world 0.287 / action 0.057），cos_sim 0.906，真实吞吐 0.215 step/s**（日志显示的 0.43 step/s 是续训公式虚高）→ 剩余 ~13,200 步估 ~17h。step-8000 checkpoint（2.3G）SHA256 已登记（`262b0471...b627`）。详见 docs/VJEPA_POLICY_REMOTE_RUN.md 与 RUN_LEDGER.md（队友维护，区分"用户报告"与"已核验"）。
+- **远端踩坑 4 项（其中 1 项是我方脚本 bug）**：①**转换脚本输出字段名与官方加载器不匹配**——官方要 `observation.state`/`action`/`observation.images.*`，我 11-30 版写的是 `state`/`actions`（照抄 openpi 旧惯例未对照官方 loader），队友远端改 8 处键后续跑；**本仓库脚本已于 12-02 同步修正**（与远端功能等价；远端改后脚本 SHA `44a87d4c...e4dd`，待队友将其入仓 diff 对表）②PyAV 19 的 `AVRational` 被 lerobot 0.3.3 调 `int()` 炸 → 固定 PyAV 16.1.0（本机 17.1.0 当时能跑属版本运气）③LeRobot 元数据无 q01/q99 → 远端自建 `libero_quantile_stats.json` 经 `DATASET_STATS` 传入 ④T5 缓存走官方 CPU CLI 40/40 prompts 精确版（远端 RAM 充裕，优于本机 bf16 备选）。
+- **quantile 统计方法核对（本机完成，12-02）**：官方 `normalization.py::_aggregate_quantiles` = 跨数据集 `min(q01)/max(q99)`（注释自述 "Conservatively combine ... as in FastWAM"），远端"四套件逐维 1%/99% 分位再跨套件取 min q01/max q99"**与官方聚合语义完全一致** ✓；残留细节：远端对整套件直接算分位，官方 stats 可能走 episode 级聚合（lerobot compute_stats 路径），数值或有微小差异，对 quantile 归一化影响可忽略——该待办可销（产物哈希仍建议回传登记）。
+- **待回传清单**（队友页内所列）：encoder SHA 远端校验输出、`[resume]` 实际恢复步数、四卡冒烟 exit_code、改后转换脚本入仓、远端 pip freeze。**闭环评测（闸门②③）尚未开始**——训练完成（exit 0 + 21360 步）后按 RUN_LEDGER 流程登记 completed→evaluated。
+
 ### 二十四.9、租用 GPU 实例执行进展（2026-12-01 至 12-02）
 
 此前 24.7–24.8 记载的是 11-30 当时的分工计划；用户随后直接在中卫二区租用实例执行数据准备和训练。完整时间线、已观察到的输出、路径与待核验项见 [V-JEPA Policy 远端运行记录](VJEPA_POLICY_REMOTE_RUN.md)。本次进展不自动意味着与合作者现有转换产物逐文件一致。

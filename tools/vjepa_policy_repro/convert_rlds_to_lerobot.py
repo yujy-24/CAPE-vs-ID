@@ -45,10 +45,10 @@ def convert_one(raw_dataset_name: str, rlds_dir: str, out_dir: str) -> None:
         robot_type="panda",
         fps=10,
         features={
-            "image": {"dtype": "video", "shape": (256, 256, 3), "names": ["height", "width", "channel"]},
-            "wrist_image": {"dtype": "video", "shape": (256, 256, 3), "names": ["height", "width", "channel"]},
-            "state": {"dtype": "float32", "shape": (8,), "names": ["state"]},
-            "actions": {"dtype": "float32", "shape": (7,), "names": ["actions"]},
+            "observation.images.image": {"dtype": "video", "shape": (256, 256, 3), "names": ["height", "width", "channel"]},
+            "observation.images.wrist_image": {"dtype": "video", "shape": (256, 256, 3), "names": ["height", "width", "channel"]},
+            "observation.state": {"dtype": "float32", "shape": (8,), "names": ["state"]},
+            "action": {"dtype": "float32", "shape": (7,), "names": ["action"]},
         },
         image_writer_threads=8,
         image_writer_processes=2,
@@ -59,10 +59,10 @@ def convert_one(raw_dataset_name: str, rlds_dir: str, out_dir: str) -> None:
         for step in episode["steps"].as_numpy_iterator():
             dataset.add_frame(
                 {
-                    "image": step["observation"]["image"],
-                    "wrist_image": step["observation"]["wrist_image"],
-                    "state": step["observation"]["state"],
-                    "actions": step["action"],
+                    "observation.images.image": step["observation"]["image"],
+                    "observation.images.wrist_image": step["observation"]["wrist_image"],
+                    "observation.state": step["observation"]["state"],
+                    "action": step["action"],
                 },
                 task=step["language_instruction"].decode(),
             )
