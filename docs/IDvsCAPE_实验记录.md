@@ -593,3 +593,14 @@ macro Hit@1 差 +3.8pt、Hit@5 差 +2.5pt、MRR 差 +2.5pt，全部同向。
 - 队友 README 已更新双档位：**显存 ≥24GB 直接官方全量配方**（GBS128×21360 步，判读带回预注册原版 ≥95/93~95/<90，不再降档）；12~16GB 用降配档（判读带候选 ≥90/85~90/<80 待学长确认）。任何档位先 20 步冒烟。
 - 本机收尾动作：WSL 内存上限已提至 20GB（无害保留）；评测环境不再预搭（评测随训练在队友侧）；T5 下载作废（队友自取）。等队友交付训练产物后本机做结果分析。
 - **资产上云交接（11-30 深夜）**：用户建清华云盘分享目录（cloud.tsinghua.edu.cn/d/fe99fb6fd8664eaa9c40/，"v-jepa policy"），本机上传三件：encoder .pt（5.15GB，SHA256 `7ea9b7cb...838c6`）+ .sha256 + `rlds.tar`（9.53GB，四套件 RLDS 打包）。上传通道 = Seafile 11 share-link upload API（`GET /api/v2.1/share-links/<token>/upload/` → `POST <upload_link>` multipart；该部署禁 relative_path 自动建目录 → 平铺根目录 + tar 保结构）。上传脚本 `upload_to_tsinghua.sh`（sha/encoder/tar 分阶段，幂等重试）——**后实测该部署 seafhttp 仅接受网页前端 resumable 分块协议**（匿名 multipart 直传与模拟 resumable 字段均被拒 400/403），**改用户网页手动上传**三文件；脚本留档备将来逆向分块协议。T5 缓存与 LeRobot 转换数据仍需队友自产。
+
+### 二十四.9、租用 GPU 实例执行进展（2026-12-01 至 12-02）
+
+此前 24.7–24.8 记载的是 11-30 当时的分工计划；用户随后直接在中卫二区租用实例执行数据准备和训练。完整时间线、已观察到的输出、路径与待核验项见 [V-JEPA Policy 远端运行记录](VJEPA_POLICY_REMOTE_RUN.md)。本次进展不自动意味着与合作者现有转换产物逐文件一致。
+
+- 原始 `rlds.tar` 在租用实例解包；仓库转换脚本副本修正八处 LeRobot 输出键以匹配官方 `observation.state/action` 加载口径，保留 10 fps。转换首次因 PyAV 19 与 LeRobot 0.3.3 的 `AVRational` 不兼容失败，指导固定 PyAV 16.1.0 后续跑。远端改后转换脚本 SHA-256 由用户粘贴为 `44a87d4ce5edf866f79a69e0cbd94cf1caee4c83f33b31bcbf3aff92266fe4dd`；原始包及产物完整哈希待回传。
+- 用官方 T5 CLI、CPU、128 token 生成 40/40 个任务指令缓存。训练首次因缺少 `q01/q99` 失败，远端另建跨四套的 `libero_quantile_stats.json` 并通过 `DATASET_STATS` 加载；统计方法与文件哈希待和合作者统一。
+- 单卡 B8、预测器 8 层激活检查点冒烟 OOM；改为 24 层后，12-01 10:07–10:14 的 20 步冒烟 `exit_code=0`，保存 2,408,915,950 字节检查点。随后单卡正式训练到用户所示 step 4720，loss 0.3659（world 0.3086、action 0.0573），cos_sim 0.8941；这只是训练指标，尚非闭环成功率。
+- 12-02 原实例改配到四张 RTX 4090（共享盘仍 150GB），四卡 B8×累积4、全局批128 的 20 步冒烟日志显示 `training finished at step=20`；退出码与检查点核验待补。正式训练按用户报告已到 **8000 步**，但 `checkpoint_step008000.pt` 的保存日志、哈希及该步损失尚未收到，不标记为训练完成。
+- 跨卡续训使用固定官方提交 `d0e75c4` 的 `--resume`。该代码恢复权重、步数和学习率调度，**不恢复 AdamW 动量或精确的数据流位置**；属于需报告的连续性限制。续训后日志 `step/s` 以包含旧步数的 `global_step` 除以本次运行时间，初值虚高；应以相邻时间戳计算真实吞吐。
+- 后续闸门：核验四卡 `[resume]` 行和 8000 步检查点 → 训练至 21,360 步并核验最终检查点/退出码 → 10-episode 评测冒烟及正式闭环评测。训练损失下降本身不能判定复现成功。

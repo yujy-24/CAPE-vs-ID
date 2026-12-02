@@ -32,3 +32,17 @@
 | 2026-11-26 17:03:47 | `id_clean_diagnostic_20261126_remote` | `completed` | `diagnostic_exit=0`；[最终原始报告](../results/id_clean_diagnostic_20261126/report.json)、[执行日志](../results/id_clean_diagnostic_20261126/run.log)、[校验和](../results/id_clean_diagnostic_20261126/checksums.sha256)；同任务新 episode R² 0.7447（26 集、9 个任务），留出任务 R² −0.0405，方法限制见实验记录·十八 |
 
 下一次启动训练时，先在此表追加并提交 `started` 行；跑完或中断后再提交最终事件及原始产物。运行详情与已知限制见 [ID seed 43 记录](../results/id_seed43_20261125/README.md)。
+
+## V-JEPA Policy 租用实例运行（2026-12-01 至 12-02）
+
+详细路径、配置、数据处理差异及待核验项见 [V-JEPA Policy 远端运行记录](VJEPA_POLICY_REMOTE_RUN.md)。这一阶段来自用户粘贴的终端输出，远端原始日志尚未入 Git；下表将“用户报告的进度”与“已核验的完成状态”分开。
+
+| 时间（UTC+8） | 运行 | 事件 | 证据/状态 |
+|---|---|---|---|
+| 12-01 02:58–03:46 | 单卡早期尝试 | `failed` | 首次缺 QUANTILE `q01/q99`；随后 B8、激活检查点 8 层 CUDA OOM；两次冒烟和误启动的正式训练均 `exit_code=1`，无有效训练进展。 |
+| 12-01 10:07–10:14 | 单卡 20 步冒烟 | `completed` | B8×累积16、预测器激活检查点 24 层；`exit_code=0`、`checkpoint_step000020.pt` 2,408,915,950 字节。 |
+| 12-01 10:38 | 单卡 21,360 步正式训练 | `started` | 官方提交 `d0e75c4`、seed 7、全局批128；12-02 09:17 用户贴出 step 4720、loss 0.3659。改配前最后检查点与停止状态待回传。 |
+| 12-02 09:47–09:50 | 四卡 20 步冒烟 | `training-loop-finished` | 4×B8×累积4；日志为 `training finished at step=20`，但 `exit_code` 和检查点文件未贴出。 |
+| 12-02，时刻待补 | 四卡 21,360 步续训 | `started; progress reported` | 用户报告已到 8000 步；`[resume]` 行、step 8000 指标及检查点 SHA-256 待核验。**不得标记为 completed/evaluated。** |
+
+四卡续训会重置 AdamW 动量和数据流位置；日志 `step/s` 在恢复后初期虚高。正式运行完成及闭环评测后分别补记 `completed`、`evaluated`。

@@ -1,0 +1,47 @@
+# V-JEPA Policy 租用实例运行记录（2026-12-02）
+
+本页记录用户在中卫二区租用实例上执行的 From Scratch 复现。时间均为北京时间（UTC+8）。证据来自本次聊天中粘贴的终端输出；远端原始日志、完整检查点校验和及闭环评测尚未回传。已观察到的训练损失不能当作任务成功率。
+
+## 数据、代码与复现偏离
+
+- 官方代码固定提交 `d0e75c44463f85942f3580813fbcfe904cc0cf15`，训练入口为 `scripts/train_vjepa_policy_fresh_packed48.sh`；未报告对官方源码的改动。租用实例上的辅助脚本尚未纳入本仓库。
+- 清华云盘 `rlds.tar` 在远端解包后转换为四套 LeRobot 目录。仓库原转换脚本的 `state/actions` 等输出字段与官方加载器的 `observation.state/action` 不匹配；远端复制脚本并只改八处输出键，保留 `fps=10` 与转换逻辑。用户粘贴的改后脚本 SHA-256：`44a87d4ce5edf866f79a69e0cbd94cf1caee4c83f33b31bcbf3aff92266fe4dd`。原始包哈希、四套转换文件清单及与合作者成品的逐文件比对待回传。
+- 转换首次在保存第一集视频时失败：LeRobot 0.3.3 对 PyAV 19 返回的 `AVRational` 调用 `int()`；指导固定 PyAV 16.1.0 后续跑。最终 `pip freeze` 待回传。
+- T5 使用 `google/t5-v1_1-xxl` revision `3db67ab1af984cf10548a73467f0e5bca2aaaeb2`，官方 CPU CLI、128 token；用户报告 40/40 个任务 prompt 编码完成，缓存文件计数 40。完整 T5 权重载入仅编码器时的 `lm_head.weight UNEXPECTED` 提示未阻断缓存生成。
+- 首次训练加载因 LeRobot 元数据没有 `q01/q99` 而失败。远端新增 `cache/libero_quantile_stats.json`，按四套数据分别求逐维 1%/99% 分位数，再取跨套件最小 `q01` 和最大 `q99`；通过 `DATASET_STATS` 传入训练器。该统计方法和产物哈希待与合作者核对。
+- 视觉编码器路径为 `weights/vjepa2_1_vitl_dist_vitG_384.pt`；仓库预期 SHA-256 为 `7ea9b7cb4a75d10644a8a8d42cff9e177b10dca8f02173f0eaf2b0bed82838c6`，远端实际校验输出待回传。
+
+## 运行时间线
+
+| 时间 | 运行 | 状态与证据 |
+|---|---|---|
+| 12-01 02:58–02:59 | 单卡冒烟 1 | `smoke_seed7_20261130T185848Z`，`exit_code=1`；缺 QUANTILE 所需 `q01/q99`，未进入参数更新。 |
+| 12-01 03:42–03:43 | 单卡冒烟 2 | `smoke_seed7_20261130T194254Z`，已传 `--dataset-stats`，`exit_code=1`；B8、预测器激活检查点 8 层时动作专家前向 CUDA OOM，进程占 23.62/23.64 GiB。 |
+| 12-01 03:45–03:46 | 单卡正式运行误启动 | `full_seed7_20261130T194509Z`，同样 OOM，`exit_code=1`，没有有效训练进度。 |
+| 12-01 10:07–10:14 | 单卡 20 步冒烟 | `smoke_seed7_20261201T020726Z`；1×RTX 4090、B8×累积16、全局批128、预测器 24 层激活检查点，`exit_code=0`，保存 `checkpoint_step000020.pt`（2,408,915,950 字节）。末步 W&B 摘要：loss 1.48341、action 0.90526、world 0.57816、cos_sim 0.5253。 |
+| 12-01 10:38 | 单卡正式训练启动 | 目标 21,360 步，seed 7，1×RTX 4090、B8×累积16、全局批128、激活检查点 24 层、每 4,000 步保存。远端目录由 `runs/latest_full.txt` 指向。 |
+| 12-02 09:17 | 单卡进展 | 用户贴出 step 4720/21360：loss 0.3659（world 0.3086、action 0.0573），cos_sim 0.8941，lr 9.22e-05，日志速度约 0.06 step/s；cgroup 49.6/60 GiB、GPU 峰值日志 14.3 GiB。 |
+| 12-02，时刻待补 | 原实例改配 | 从单卡调整为 4×RTX 4090、240GB RAM；新实例识别四张卡，原共享盘仍显示 150G、已用 117G、余 34G，归一化统计文件可见。单卡最后检查点路径、步数、哈希及停止状态待核对。 |
+| 12-02 09:47–09:50 | 四卡 20 步冒烟 | `smoke_4gpu_seed7_20261202T014727Z`，4×B8×累积4，目标20步；日志显示 `training finished at step=20`。用户尚未贴出 `exit_code` 和检查点核验。退出时 NCCL 进程组清理警告不等于训练失败。 |
+| 12-02，时刻待补 | 四卡正式续训 | 用户报告已到 **8000 步**。`[resume]` 行、step 8000 指标、完整 `checkpoint_step008000.pt` 及 SHA-256 待远端日志核验；**不标记为完成**，最终目标仍为 21,360 步。 |
+
+## 续训解释及待做
+
+四卡方案使用每卡 B8×累积4，保持全局批128。固定提交的 `--resume` 恢复 predictor/action expert、全局步数及学习率调度，**不恢复 AdamW 动量或精确的数据读取位置**。官方文档对此描述与固定代码不一致，复现记录以代码为准。
+
+四卡续训时日志的 `step/s` 是 `self.global_step / 本次启动后秒数`，分子含旧训练步数，初期虚高；真实速度应使用相邻日志行的步数差和时间差。当前没有闭环成功率：10-episode 评测冒烟、完整 2,000-episode LIBERO 评测和扰动测试均未见完成证据。
+
+远端核验使用以下**逐行**命令，不把多行一次粘到可能转义的终端：
+
+```bash
+BASE=/root/shared-nvme/vjepa_policy
+RUN_DIR=$(cat "$BASE/runs/latest_full_4gpu.txt")
+cat "$RUN_DIR/status.txt"
+grep -F '[resume] resumed from' "$RUN_DIR/train.log" | tail -n 1
+grep -F 'step=8000/21360' "$RUN_DIR/train.log" | tail -n 1
+grep -F '[ckpt] saved' "$RUN_DIR/train.log" | tail -n 3
+ls -lh "$RUN_DIR/checkpoint_step008000.pt"
+sha256sum "$RUN_DIR/checkpoint_step008000.pt"
+```
+
+收到输出后补记准确运行目录、恢复步数、8000 步指标和检查点哈希；跑完 21,360 步且 `exit_code=0` 后登记 `completed`，闭环评测后再登记 `evaluated`。
