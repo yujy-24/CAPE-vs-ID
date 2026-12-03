@@ -1,0 +1,16 @@
+Source: user-pasted terminal output from the rented 4x RTX 4090 instance, 2026-12-03 (UTC+8).
+Run directory: /root/shared-nvme/vjepa_policy/runs/full_4gpu_seed7_20261202T015921Z
+
+$ ls -lh "$RUN_DIR/checkpoint_step021360.pt" "$RUN_DIR/dataset_stats.json"
+-rw-r--r-- 1 root root 2.3G Dec  3 08:14 /root/shared-nvme/vjepa_policy/runs/full_4gpu_seed7_20261202T015921Z/checkpoint_step021360.pt
+-rw-r--r-- 1 root root 1.7K Dec  2 10:00 /root/shared-nvme/vjepa_policy/runs/full_4gpu_seed7_20261202T015921Z/dataset_stats.json
+
+$ sha256sum "$RUN_DIR/checkpoint_step021360.pt" "$RUN_DIR/dataset_stats.json"
+3498971cd364028a061cedd4d48eec1b91fc65190e702812c4ebac9693b889d6  /root/shared-nvme/vjepa_policy/runs/full_4gpu_seed7_20261202T015921Z/checkpoint_step021360.pt
+0369d5aaf44f0c050a4610a10a8db0d13801c9dd8f3880f50d3570a8e1161a4d  /root/shared-nvme/vjepa_policy/runs/full_4gpu_seed7_20261202T015921Z/dataset_stats.json
+
+$ df -h /root/shared-nvme
+Filesystem             Size  Used Avail Use% Mounted on
+JuiceFS:shared-juice3  150G  131G   20G  87% /root/shared-nvme
+
+These are user-reported hashes computed on the remote instance; the binary checkpoint is not stored in Git or independently loaded here.

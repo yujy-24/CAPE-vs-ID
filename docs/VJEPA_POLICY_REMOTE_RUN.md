@@ -1,6 +1,6 @@
 # V-JEPA Policy 租用实例运行记录（2026-12-03）
 
-本页记录用户在中卫二区租用实例上执行的 From Scratch 复现。时间均为北京时间（UTC+8）。证据来自本次聊天中粘贴的终端输出；远端完整训练日志、最终检查点校验和及闭环评测尚未回传。已观察到的训练损失不能当作任务成功率。
+本页记录用户在中卫二区租用实例上执行的 From Scratch 复现。时间均为北京时间（UTC+8）。证据来自本次聊天中粘贴的终端输出；远端完整训练日志及闭环评测尚未回传。已观察到的训练损失不能当作任务成功率。
 
 ## 数据、代码与复现偏离
 
@@ -23,7 +23,7 @@
 | 12-02 09:17 | 单卡进展 | 用户贴出 step 4720/21360：loss 0.3659（world 0.3086、action 0.0573），cos_sim 0.8941，lr 9.22e-05，日志速度约 0.06 step/s；cgroup 49.6/60 GiB、GPU 峰值日志 14.3 GiB。 |
 | 12-02，时刻待补 | 原实例改配 | 从单卡调整为 4×RTX 4090、240GB RAM；新实例识别四张卡，原共享盘仍显示 150G、已用 117G、余 34G，归一化统计文件可见。单卡最后检查点路径、步数、哈希及停止状态待核对。 |
 | 12-02 09:47–09:50 | 四卡 20 步冒烟 | `smoke_4gpu_seed7_20261202T014727Z`，4×B8×累积4，目标20步；日志显示 `training finished at step=20`。用户尚未贴出 `exit_code` 和检查点核验。退出时 NCCL 进程组清理警告不等于训练失败。 |
-| 12-02 09:59 启动；12-03 08:14 结束 | 四卡正式续训 | 运行目录 `runs/full_4gpu_seed7_20261202T015921Z`。从单卡 `full_seed7_20261201T023805Z/checkpoint_step004000.pt` 恢复，日志明确显示 `[resume] ... at step=4000, lr=9.49e-05`。15:08:55 的 step **8000/21360**：loss **0.3483**（world 0.2927、action 0.0557），cos_sim 0.9018，grad_norm 0.440，lr 7.39e-05；约 2.3G 的 `checkpoint_step008000.pt` 已在远端列出并计算 SHA-256，见下方。15:22 的 step 8170：loss **0.3442**（world 0.2873、action 0.0569），cos_sim 0.9061，grad_norm 0.281，lr 7.27e-05；cgroup 44.1/240 GiB、rank0 进程树 RSS 21.2 GiB（峰值 21.4）、GPU0 日志峰值 16.6 GiB。相邻日志 step 8110→8170 用时 279 秒，真实区间吞吐约 **0.215 step/s**。最终 `status.txt` 为 `exit_code=0`，日志为 `[done] training finished at step=21360`；**训练循环已完成**，最终检查点文件、大小、SHA-256 和 `dataset_stats.json` 待核验，闭环评测未开始。 |
+| 12-02 09:59 启动；12-03 08:14 结束 | 四卡正式续训 | 运行目录 `runs/full_4gpu_seed7_20261202T015921Z`。从单卡 `full_seed7_20261201T023805Z/checkpoint_step004000.pt` 恢复，日志明确显示 `[resume] ... at step=4000, lr=9.49e-05`。15:08:55 的 step **8000/21360**：loss **0.3483**（world 0.2927、action 0.0557），cos_sim 0.9018，grad_norm 0.440，lr 7.39e-05；约 2.3G 的 `checkpoint_step008000.pt` 已在远端列出并计算 SHA-256，见下方。15:22 的 step 8170：loss **0.3442**（world 0.2873、action 0.0569），cos_sim 0.9061，grad_norm 0.281，lr 7.27e-05；cgroup 44.1/240 GiB、rank0 进程树 RSS 21.2 GiB（峰值 21.4）、GPU0 日志峰值 16.6 GiB。相邻日志 step 8110→8170 用时 279 秒，真实区间吞吐约 **0.215 step/s**。最终 `status.txt` 为 `exit_code=0`，日志为 `[done] training finished at step=21360`；**训练循环已完成**，最终检查点与运行目录统计文件已在持久共享盘列出并计算 SHA-256，闭环评测未开始。 |
 
 ## 续训解释及待做
 
@@ -33,7 +33,9 @@
 
 **第 8000 步检查点核验（12-02 用户现场终端输出）**：路径为 `runs/full_4gpu_seed7_20261202T015921Z/checkpoint_step008000.pt`；`ls -lh` 显示约 2.3G、修改时间 12-02 15:08；`sha256sum` 返回 `262b0471eb14cb71fa94f1ba0a03f3cac98ec1f36f61451095c0442510b3b627`。对应的 15:08:55 训练日志行保存于 [原始摘录](../results/vjepa_policy_remote_20261202/step8000_evidence.txt)。这证明用户报告的文件存在并有可追溯摘要；尚未独立读取 checkpoint payload。
 
-**最终训练完成证据（12-03 用户现场终端输出）**：[原始摘录](../results/vjepa_policy_remote_20261202/final_training_evidence.txt)包含 09:59:21 启动、从 step 4000 恢复、08:14:09 完成 step 21360、08:14:13 `exit_code=0`。从恢复的第 4000 步到 21,360 步共执行 17,360 次更新，四卡运行约 22 小时 15 分钟；按墙钟时间粗算约 0.217 step/s。W&B 终端摘要显示 `train/loss_world 0.24514`、`train/lr 0`，但当前摘录没有最终完整损失/成功率。退出时的 NCCL `destroy_process_group()` 警告发生在训练完成之后，未改变退出码。最终 checkpoint 和 stats 文件应在关机前核验。
+**最终训练完成证据（12-03 用户现场终端输出）**：[原始摘录](../results/vjepa_policy_remote_20261202/final_training_evidence.txt)包含 09:59:21 启动、从 step 4000 恢复、08:14:09 完成 step 21360、08:14:13 `exit_code=0`。从恢复的第 4000 步到 21,360 步共执行 17,360 次更新，四卡运行约 22 小时 15 分钟；按墙钟时间粗算约 0.217 step/s。W&B 终端摘要显示 `train/loss_world 0.24514`、`train/lr 0`，但当前摘录没有最终完整损失/成功率。退出时的 NCCL `destroy_process_group()` 警告发生在训练完成之后，未改变退出码。
+
+**最终产物校验（12-03 用户现场终端输出）**：[原始摘录](../results/vjepa_policy_remote_20261202/final_artifacts_evidence.txt)列出持久共享盘中的 `checkpoint_step021360.pt`（约 2.3G，12-03 08:14，SHA-256 `3498971cd364028a061cedd4d48eec1b91fc65190e702812c4ebac9693b889d6`）及同一运行目录的 `dataset_stats.json`（1.7K，12-02 10:00，SHA-256 `0369d5aaf44f0c050a4610a10a8db0d13801c9dd8f3880f50d3570a8e1161a4d`）。共享盘总 150G、已用 131G、可用 20G。记录的是用户远端终端计算的摘要；仓库未上传 2.3G 权重，也未独立反序列化最终检查点。
 
 关机前远端核验使用以下**逐行**命令，不把多行一次粘到可能转义的终端：
 
@@ -46,4 +48,4 @@ sha256sum "$RUN_DIR/checkpoint_step021360.pt" "$RUN_DIR/dataset_stats.json"
 df -h /root/shared-nvme
 ```
 
-第 8000 步哈希与实际恢复步数已补记。关机前仍需核验 `checkpoint_step021360.pt` 与 `dataset_stats.json` 的路径、大小、SHA-256 和共享盘剩余空间；闭环评测后再登记 `evaluated`。
+第 8000 步哈希、实际恢复步数和最终产物哈希已补记。训练完成但闭环评测尚未开展；后续先做 10-episode 评测冒烟，再做预注册的完整 2,000-episode LIBERO 评测，并另测扰动场景。

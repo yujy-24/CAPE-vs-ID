@@ -616,4 +616,5 @@ macro Hit@1 差 +3.8pt、Hit@5 差 +2.5pt、MRR 差 +2.5pt，全部同向。
 
 - 四卡运行 `runs/full_4gpu_seed7_20261202T015921Z` 于 12-02 09:59:21 启动。日志明确记录从单卡 `runs/full_seed7_20261201T023805Z/checkpoint_step004000.pt` 在 step **4000** 恢复（当时 lr 9.49e-05），与单卡到四卡改配记录对齐。
 - 12-03 08:14:09 训练器输出 `[done] training finished at step=21360`，08:14:13 的 `status.txt` 为 `exit_code=0`。四卡实际执行了后续 17,360 次更新。用户粘贴的终端原始摘录见 [完成证据](../results/vjepa_policy_remote_20261202/final_training_evidence.txt)；训练细节和已知续训偏离见 [远端运行记录](VJEPA_POLICY_REMOTE_RUN.md)。退出时 NCCL 提示未调用 `destroy_process_group()`，不影响已记录的退出码。
-- 这是**训练循环完成**，不是复现评测通过。用户尚未提供最终 `checkpoint_step021360.pt` 与 `dataset_stats.json` 的存在性、大小、SHA-256，也未开展 10-episode 评测冒烟或 2,000-episode 闭环评测。关机前先核验并记录持久共享盘产物，再根据评测阶段决定何时重启实例。训练损失不能当作 LIBERO 成功率。
+- 最终产物已在持久共享盘列出并计算 SHA-256：`checkpoint_step021360.pt` 约 2.3G，`3498971cd364028a061cedd4d48eec1b91fc65190e702812c4ebac9693b889d6`；同目录 `dataset_stats.json` 1.7K，`0369d5aaf44f0c050a4610a10a8db0d13801c9dd8f3880f50d3570a8e1161a4d`。完整路径与磁盘余量（150G/已用131G/余20G）见 [产物证据](../results/vjepa_policy_remote_20261202/final_artifacts_evidence.txt)。权重二进制未入 Git，未在本地独立反序列化。
+- 这是**训练完成**，不是复现评测通过。尚未开展 10-episode 评测冒烟或 2,000-episode 闭环评测；训练损失不能当作 LIBERO 成功率。下次开机评测前核对共享盘仍挂载、最终权重仍存在。
