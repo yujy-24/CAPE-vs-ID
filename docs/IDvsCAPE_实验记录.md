@@ -608,6 +608,12 @@ macro Hit@1 差 +3.8pt、Hit@5 差 +2.5pt、MRR 差 +2.5pt，全部同向。
 - 原始 `rlds.tar` 在租用实例解包；仓库转换脚本副本修正八处 LeRobot 输出键以匹配官方 `observation.state/action` 加载口径，保留 10 fps。转换首次因 PyAV 19 与 LeRobot 0.3.3 的 `AVRational` 不兼容失败，指导固定 PyAV 16.1.0 后续跑。远端改后转换脚本 SHA-256 由用户粘贴为 `44a87d4ce5edf866f79a69e0cbd94cf1caee4c83f33b31bcbf3aff92266fe4dd`；原始包及产物完整哈希待回传。
 - 用官方 T5 CLI、CPU、128 token 生成 40/40 个任务指令缓存。训练首次因缺少 `q01/q99` 失败，远端另建跨四套的 `libero_quantile_stats.json` 并通过 `DATASET_STATS` 加载；统计方法与文件哈希待和合作者统一。
 - 单卡 B8、预测器 8 层激活检查点冒烟 OOM；改为 24 层后，12-01 10:07–10:14 的 20 步冒烟 `exit_code=0`，保存 2,408,915,950 字节检查点。随后单卡正式训练到用户所示 step 4720，loss 0.3659（world 0.3086、action 0.0573），cos_sim 0.8941；这只是训练指标，尚非闭环成功率。
-- 12-02 原实例改配到四张 RTX 4090（共享盘仍 150GB），四卡 B8×累积4、全局批128 的 20 步冒烟日志显示 `training finished at step=20`；退出码与检查点核验待补。正式续训目录为 `runs/full_4gpu_seed7_20261202T015921Z`。用户贴出的 15:08:55 step **8000/21360**：loss 0.3483（world 0.2927、action 0.0557）、cos_sim 0.9018；`checkpoint_step008000.pt` 约 2.3G，SHA-256 `262b0471eb14cb71fa94f1ba0a03f3cac98ec1f36f61451095c0442510b3b627`，原始摘录见 [证据文件](../results/vjepa_policy_remote_20261202/step8000_evidence.txt)。15:22 的 step **8170**：loss 0.3442（world 0.2873、action 0.0569）、cos_sim 0.9061；相邻 60 步/279 秒约 0.215 step/s。训练尚未完成，`[resume]` 实际恢复步数仍待核对。
+- 12-02 原实例改配到四张 RTX 4090（共享盘仍 150GB），四卡 B8×累积4、全局批128 的 20 步冒烟日志显示 `training finished at step=20`；退出码与检查点核验待补。正式续训目录为 `runs/full_4gpu_seed7_20261202T015921Z`。用户贴出的 15:08:55 step **8000/21360**：loss 0.3483（world 0.2927、action 0.0557）、cos_sim 0.9018；`checkpoint_step008000.pt` 约 2.3G，SHA-256 `262b0471eb14cb71fa94f1ba0a03f3cac98ec1f36f61451095c0442510b3b627`，原始摘录见 [证据文件](../results/vjepa_policy_remote_20261202/step8000_evidence.txt)。15:22 的 step **8170**：loss 0.3442（world 0.2873、action 0.0569）、cos_sim 0.9061；相邻 60 步/279 秒约 0.215 step/s。这是 **12-02 15:22 的阶段性记录**；最终完成与恢复步数见 §二十四.10。
 - 跨卡续训使用固定官方提交 `d0e75c4` 的 `--resume`。该代码恢复权重、步数和学习率调度，**不恢复 AdamW 动量或精确的数据流位置**；属于需报告的连续性限制。续训后日志 `step/s` 以包含旧步数的 `global_step` 除以本次运行时间，初值虚高；应以相邻时间戳计算真实吞吐。
-- 后续闸门：核验四卡 `[resume]` 行 → 训练至 21,360 步并核验最终检查点/退出码 → 10-episode 评测冒烟及正式闭环评测。训练损失下降本身不能判定复现成功。
+- 当时的后续闸门：核验四卡 `[resume]` 行 → 训练至 21,360 步并核验最终检查点/退出码 → 10-episode 评测冒烟及正式闭环评测。训练损失下降本身不能判定复现成功。训练循环完成状态见 §二十四.10。
+
+### 二十四.10、四卡 From Scratch 训练循环完成（2026-12-03 08:14，UTC+8）
+
+- 四卡运行 `runs/full_4gpu_seed7_20261202T015921Z` 于 12-02 09:59:21 启动。日志明确记录从单卡 `runs/full_seed7_20261201T023805Z/checkpoint_step004000.pt` 在 step **4000** 恢复（当时 lr 9.49e-05），与单卡到四卡改配记录对齐。
+- 12-03 08:14:09 训练器输出 `[done] training finished at step=21360`，08:14:13 的 `status.txt` 为 `exit_code=0`。四卡实际执行了后续 17,360 次更新。用户粘贴的终端原始摘录见 [完成证据](../results/vjepa_policy_remote_20261202/final_training_evidence.txt)；训练细节和已知续训偏离见 [远端运行记录](VJEPA_POLICY_REMOTE_RUN.md)。退出时 NCCL 提示未调用 `destroy_process_group()`，不影响已记录的退出码。
+- 这是**训练循环完成**，不是复现评测通过。用户尚未提供最终 `checkpoint_step021360.pt` 与 `dataset_stats.json` 的存在性、大小、SHA-256，也未开展 10-episode 评测冒烟或 2,000-episode 闭环评测。关机前先核验并记录持久共享盘产物，再根据评测阶段决定何时重启实例。训练损失不能当作 LIBERO 成功率。

@@ -1,0 +1,17 @@
+Source: user-pasted terminal output from the rented 4x RTX 4090 instance, 2026-12-03 (UTC+8).
+Run directory: /root/shared-nvme/vjepa_policy/runs/full_4gpu_seed7_20261202T015921Z
+Resume checkpoint: /root/shared-nvme/vjepa_policy/runs/full_seed7_20261201T023805Z/checkpoint_step004000.pt
+
+mode=full
+started_at=2026-12-02T09:59:21+08:00
+code_commit=d0e75c44463f85942f3580813fbcfe904cc0cf15
+gpus=4 batch_per_gpu=8 accumulate=4 global_batch=128 max_steps=21360 seed=7
+resume_checkpoint=/root/shared-nvme/vjepa_policy/runs/full_seed7_20261201T023805Z/checkpoint_step004000.pt
+exit_code=0 finished_at=2026-12-03T08:14:13+08:00
+[INFO    ][2026-12-02 10:00:16][vjepa_policy.trainer][_maybe_resume            ] [resume] resumed from /root/shared-nvme/vjepa_policy/runs/full_seed7_20261201T023805Z/checkpoint_step004000.pt at step=4000, lr=9.49e-05
+wandb:       train/loss_world 0.24514
+wandb:               train/lr 0
+[INFO    ][2026-12-03 08:14:09][vjepa_policy.trainer][train                    ] [done] training finished at step=21360
+[rank0]:[W1203 08:14:10.718119423 ProcessGroupNCCL.cpp:1496] Warning: WARNING: destroy_process_group() was not called before program exit, which can leak resources.
+
+Final checkpoint file existence, size, SHA-256, and dataset_stats.json were not included in this pasted output. No closed-loop evaluation result was supplied.
