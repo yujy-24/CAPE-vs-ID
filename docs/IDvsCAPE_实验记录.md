@@ -601,6 +601,13 @@ macro Hit@1 差 +3.8pt、Hit@5 差 +2.5pt、MRR 差 +2.5pt，全部同向。
 - **quantile 统计方法核对（本机完成，12-02）**：官方 `normalization.py::_aggregate_quantiles` = 跨数据集 `min(q01)/max(q99)`（注释自述 "Conservatively combine ... as in FastWAM"），远端"四套件逐维 1%/99% 分位再跨套件取 min q01/max q99"**与官方聚合语义完全一致** ✓；残留细节：远端对整套件直接算分位，官方 stats 可能走 episode 级聚合（lerobot compute_stats 路径），数值或有微小差异，对 quantile 归一化影响可忽略——该待办可销（产物哈希仍建议回传登记）。
 - **待回传清单**（队友页内所列）：encoder SHA 远端校验输出、`[resume]` 实际恢复步数、四卡冒烟 exit_code、改后转换脚本入仓、远端 pip freeze。**闭环评测（闸门②③）尚未开始**——训练完成（exit 0 + 21360 步）后按 RUN_LEDGER 流程登记 completed→evaluated。
 
+### 二十四.10、训练完成：step 21360/21360，exit_code=0（2026-12-03 08:14，远端四卡）
+
+- **完成证据（队友核验链）**：`[resume]` 从单卡 step-4000 checkpoint 恢复（lr 9.49e-05）→ 四卡 17,360 次更新 × 22h15min（≈0.217 step/s，与区间实测吻合）→ `[done] training finished at step=21360` + `exit_code=0`。末段 `train/loss_world 0.24514`、lr 0（余弦到底）。NCCL destroy 警告在完成之后，不影响退出码。
+- **最终产物（共享盘，SHA256 已登记）**：`checkpoint_step021360.pt`（2.3G，`3498971c...889d6`）、`dataset_stats.json`（`0369d5aa...1a4d`）。仓库只存摘要，未上传权重。
+- **风险提示两条**：①共享盘 150G 已用 131G、余 20G——评测还需装 robosuite/MuJoCo/bddl 资产，注意余量；②**评测未做，实例若退租 checkpoint 有失联风险**——建议尽快把 final checkpoint + dataset_stats 拉回本地/云盘备份。
+- **下一节点 = 预注册闸门②③**：10-episode 评测冒烟（服务端-客户端-评分链）→ 完整 40 任务×50=2,000 episodes（判读带 ≥95.0 成功 / 93.0~95.0 方向复现 / <90.0 失败）。
+
 ### 二十四.9、租用 GPU 实例执行进展（2026-12-01 至 12-02）
 
 此前 24.7–24.8 记载的是 11-30 当时的分工计划；用户随后直接在中卫二区租用实例执行数据准备和训练。完整时间线、已观察到的输出、路径与待核验项见 [V-JEPA Policy 远端运行记录](VJEPA_POLICY_REMOTE_RUN.md)。本次进展不自动意味着与合作者现有转换产物逐文件一致。
