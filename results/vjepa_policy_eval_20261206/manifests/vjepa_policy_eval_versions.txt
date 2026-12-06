@@ -1,0 +1,3 @@
+vjepa_policy_commit=d0e75c44463f85942f3580813fbcfe904cc0cf15
+libero_source_commit=8f1084e3132a39270c3a13ebe37270a43ece2a01
+evaluation_run=runs/libero_eval_full_20261206T105553Z

@@ -1,0 +1,15 @@
+Task suite name: libero_spatial
+Total success rate: 0.974
+Total episodes: 500
+Total success: 487
+Task results:
+  [00] 50/50 (1.0000) - pick up the black bowl between the plate and the ramekin and place it on the plate
+  [01] 50/50 (1.0000) - pick up the black bowl next to the ramekin and place it on the plate
+  [02] 49/50 (0.9800) - pick up the black bowl from table center and place it on the plate
+  [03] 49/50 (0.9800) - pick up the black bowl on the cookie box and place it on the plate
+  [04] 45/50 (0.9000) - pick up the black bowl in the top drawer of the wooden cabinet and place it on the plate
+  [05] 48/50 (0.9600) - pick up the black bowl on the ramekin and place it on the plate
+  [06] 49/50 (0.9800) - pick up the black bowl next to the cookie box and place it on the plate
+  [07] 48/50 (0.9600) - pick up the black bowl on the stove and place it on the plate
+  [08] 50/50 (1.0000) - pick up the black bowl next to the plate and place it on the plate
+  [09] 49/50 (0.9800) - pick up the black bowl on the wooden cabinet and place it on the plate

@@ -1,3 +1,4 @@
 *.sh text eol=lf
 *.env text eol=lf
 *.py text eol=lf
+results/vjepa_policy_eval_20261206/** -text

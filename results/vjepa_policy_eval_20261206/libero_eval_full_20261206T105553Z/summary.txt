@@ -1,0 +1,90 @@
+libero evaluation
+checkpoint: /root/shared-nvme/vjepa_policy/runs/full_4gpu_seed7_20261202T015921Z/checkpoint_step021360.pt
+policy_server_script: examples/libero/serve_policy.py
+started: 2026-12-06T10:55:53Z
+replan_steps: 16
+frame_stride: 4
+trials_per_task: 50
+seed: 7
+mujoco_gl: egl
+t5_len: checkpoint
+requested_suites: libero_spatial libero_object libero_goal libero_10
+serial_suites: 0
+view_layout: 
+crop_size: 
+encoder_endpoint_rope: checkpoint
+corrected_predictor_rope: 
+
+[libero_spatial] exit_status: 0
+  Task suite name: libero_spatial
+  Total success rate: 0.974
+  Total episodes: 500
+  Total success: 487
+  Task results:
+    [00] 50/50 (1.0000) - pick up the black bowl between the plate and the ramekin and place it on the plate
+    [01] 50/50 (1.0000) - pick up the black bowl next to the ramekin and place it on the plate
+    [02] 49/50 (0.9800) - pick up the black bowl from table center and place it on the plate
+    [03] 49/50 (0.9800) - pick up the black bowl on the cookie box and place it on the plate
+    [04] 45/50 (0.9000) - pick up the black bowl in the top drawer of the wooden cabinet and place it on the plate
+    [05] 48/50 (0.9600) - pick up the black bowl on the ramekin and place it on the plate
+    [06] 49/50 (0.9800) - pick up the black bowl next to the cookie box and place it on the plate
+    [07] 48/50 (0.9600) - pick up the black bowl on the stove and place it on the plate
+    [08] 50/50 (1.0000) - pick up the black bowl next to the plate and place it on the plate
+    [09] 49/50 (0.9800) - pick up the black bowl on the wooden cabinet and place it on the plate
+
+[libero_object] exit_status: 0
+  Task suite name: libero_object
+  Total success rate: 1.0
+  Total episodes: 500
+  Total success: 500
+  Task results:
+    [00] 50/50 (1.0000) - pick up the alphabet soup and place it in the basket
+    [01] 50/50 (1.0000) - pick up the cream cheese and place it in the basket
+    [02] 50/50 (1.0000) - pick up the salad dressing and place it in the basket
+    [03] 50/50 (1.0000) - pick up the bbq sauce and place it in the basket
+    [04] 50/50 (1.0000) - pick up the ketchup and place it in the basket
+    [05] 50/50 (1.0000) - pick up the tomato sauce and place it in the basket
+    [06] 50/50 (1.0000) - pick up the butter and place it in the basket
+    [07] 50/50 (1.0000) - pick up the milk and place it in the basket
+    [08] 50/50 (1.0000) - pick up the chocolate pudding and place it in the basket
+    [09] 50/50 (1.0000) - pick up the orange juice and place it in the basket
+
+[libero_goal] exit_status: 0
+  Task suite name: libero_goal
+  Total success rate: 0.966
+  Total episodes: 500
+  Total success: 483
+  Task results:
+    [00] 49/50 (0.9800) - open the middle drawer of the cabinet
+    [01] 48/50 (0.9600) - put the bowl on the stove
+    [02] 49/50 (0.9800) - put the wine bottle on top of the cabinet
+    [03] 44/50 (0.8800) - open the top drawer and put the bowl inside
+    [04] 50/50 (1.0000) - put the bowl on top of the cabinet
+    [05] 49/50 (0.9800) - push the plate to the front of the stove
+    [06] 49/50 (0.9800) - put the cream cheese in the bowl
+    [07] 50/50 (1.0000) - turn on the stove
+    [08] 50/50 (1.0000) - put the bowl on the plate
+    [09] 45/50 (0.9000) - put the wine bottle on the rack
+
+[libero_10] exit_status: 0
+  Task suite name: libero_10
+  Total success rate: 0.954
+  Total episodes: 500
+  Total success: 477
+  Task results:
+    [00] 50/50 (1.0000) - put both the alphabet soup and the tomato sauce in the basket
+    [01] 50/50 (1.0000) - put both the cream cheese box and the butter in the basket
+    [02] 45/50 (0.9000) - turn on the stove and put the moka pot on it
+    [03] 46/50 (0.9200) - put the black bowl in the bottom drawer of the cabinet and close it
+    [04] 48/50 (0.9600) - put the white mug on the left plate and put the yellow and white mug on the right plate
+    [05] 50/50 (1.0000) - pick up the book and place it in the back compartment of the caddy
+    [06] 49/50 (0.9800) - put the white mug on the plate and put the chocolate pudding to the right of the plate
+    [07] 49/50 (0.9800) - put both the alphabet soup and the cream cheese box in the basket
+    [08] 43/50 (0.8600) - put both moka pots on the stove
+    [09] 47/50 (0.9400) - put the yellow and white mug in the microwave and close it
+
+finished: 2026-12-06T17:49:53Z
+successful_suites: 4/4
+worker_failures: 0
+failed_suites: none
+overall: 1947/2000 = 97.35%

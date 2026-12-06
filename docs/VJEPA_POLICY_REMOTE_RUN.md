@@ -50,6 +50,8 @@ df -h /root/shared-nvme
 
 第 8000 步哈希、实际恢复步数和最终产物哈希已补记。训练完成但闭环评测尚未开展；后续先做 10-episode 评测冒烟，再做预注册的完整 2,000-episode LIBERO 评测，并另测扰动场景。
 
+> **状态更新（2026-12-07）**：下方 12-06 冒烟过程为历史记录。完整 2,000 episode 评测已经完成；结果见本页末尾和[原始评测目录](../results/vjepa_policy_eval_20261206/README.md)。
+
 ## 2026-12-06：LIBERO 闭环评测环境与冒烟（进行中）
 
 用户授权通过密码 SSH 登录租用实例排查；密码未写入仓库。评测继续使用训练好的 `checkpoint_step021360.pt` 与匹配的 `dataset_stats.json`，未改模型权重。官方代码仍固定 `d0e75c4`；为打通官方客户端与服务端协议，远端工作副本已产生**评测专用**源码 diff，备份及 `git diff` 存在 `/root/shared-nvme/vjepa_policy/patches/`，可由 [复现脚本](../tools/vjepa_policy_repro/fix_libero_eval_protocol.py) 对固定提交重新生成。
@@ -70,3 +72,19 @@ df -h /root/shared-nvme
 **正式评测重新启动（18:55:53）**：新目录 `runs/libero_eval_full_20261206T105553Z`，远端 tmux `libero_eval_full_4gpu_v2`；启动检查为 `RUNNING`。四套每任务 50 次，共目标 2,000 episode，`RECORD_VIDEO=0`，检查点、统计文件、seed 与短检查一致。远端评测源码差异保存在 `patches/libero_eval_protocol.diff`，SHA-256 `e58ebaad4343c0e5c80cb5e83e3ccf5240882b9c36ced8588008ea64a55a5aa9`；后续须以新目录 `run_status.txt`、四套 `.status`、`summary.txt` 和总 episode 数判断完成。
 
 冒烟使用 `NUM_TRIALS_PER_TASK=1`、`libero_spatial` 10 个任务、seed 7、replan 16、stride 4、EGL。正式评测按官方 40×50 协议启动，并关闭视频录制以保护共享盘空间。上述服务端/客户端与 EGL 启动器补丁只存在于远端工作副本；仓库的复现脚本对固定提交施加同样的评测接口改动，正式论文/报告应单独标注该协议修复。
+
+## 2026-12-07：完整 LIBERO 闭环评测完成
+
+四卡正式评测目录 `runs/libero_eval_full_20261206T105553Z` 于 12-06 18:55:53 至 12-07 01:49:53（UTC+8）运行。`run_status.txt` 为 `mode=full, exit_code=0`；四套 `.status` 均为 `0`，`summary.txt` 显示 `successful_suites: 4/4`、`worker_failures: 0`、`failed_suites: none`。原始汇总、四套逐 episode `episodes.jsonl`、每任务结果与服务端/客户端/runner 日志均已从远端复制到 [结果目录](../results/vjepa_policy_eval_20261206/)。
+
+| 套件 | 成功 / episode | 成功率 |
+|---|---:|---:|
+| Spatial | 487 / 500 | 97.4% |
+| Object | 500 / 500 | 100.0% |
+| Goal | 483 / 500 | 96.6% |
+| LIBERO-10 | 477 / 500 | 95.4% |
+| **合计** | **1947 / 2000** | **97.35%** |
+
+独立核验脚本从逐 episode JSONL 复算成功数，并检查四套各 10 个任务、每任务恰好 50 个不同 episode ID；与官方评测器汇总一致，见 [verification.json](../results/vjepa_policy_eval_20261206/verification.json)。按仓库预注册的干净 LIBERO 门槛（≥95.0%），**From Scratch 基线在本次协议下复现成功**。官方论文报告 97.25%，本次高 0.10 个百分点。比较时必须说明：训练由单卡 step 4000 检查点切换到四卡续训，AdamW 动量/数据位置未严格恢复；训练数据经本仓库流程转换且夹爪标签为 ±1；评测端为此修正了相机键、图像输入、任务键、夹爪映射和该容器的 EGL 设备选择。此结果仅覆盖干净 LIBERO，不代表 LIBERO-Plus 或抗环境扰动能力。
+
+协作者重用模型的资产、哈希及代码口径见 [V-JEPA Policy 交付说明](VJEPA_POLICY_HANDOFF.md)。原实例已准备 40 个 T5 缓存文件的 `vjepa_policy_t5_cache.tar`（约 81MB，SHA-256 `382c5903b9477b77e076d497893a4f1b1dfebd4fb2fa1d1ff91bfe23cbbb52ad`）及 44 条逐文件哈希清单；最终权重约 2.3GB，视觉编码器约 5.15GB，二者仍在共享盘，未进入 Git。

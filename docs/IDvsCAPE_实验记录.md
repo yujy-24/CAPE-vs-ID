@@ -625,3 +625,11 @@ macro Hit@1 差 +3.8pt、Hit@5 差 +2.5pt、MRR 差 +2.5pt，全部同向。
 - 12-03 08:14:09 训练器输出 `[done] training finished at step=21360`，08:14:13 的 `status.txt` 为 `exit_code=0`。四卡实际执行了后续 17,360 次更新。用户粘贴的终端原始摘录见 [完成证据](../results/vjepa_policy_remote_20261202/final_training_evidence.txt)；训练细节和已知续训偏离见 [远端运行记录](VJEPA_POLICY_REMOTE_RUN.md)。退出时 NCCL 提示未调用 `destroy_process_group()`，不影响已记录的退出码。
 - 最终产物已在持久共享盘列出并计算 SHA-256：`checkpoint_step021360.pt` 约 2.3G，`3498971cd364028a061cedd4d48eec1b91fc65190e702812c4ebac9693b889d6`；同目录 `dataset_stats.json` 1.7K，`0369d5aaf44f0c050a4610a10a8db0d13801c9dd8f3880f50d3570a8e1161a4d`。完整路径与磁盘余量（150G/已用131G/余20G）见 [产物证据](../results/vjepa_policy_remote_20261202/final_artifacts_evidence.txt)。权重二进制未入 Git，未在本地独立反序列化。
 - 这是**训练完成**，不是复现评测通过。尚未开展 10-episode 评测冒烟或 2,000-episode 闭环评测；训练损失不能当作 LIBERO 成功率。下次开机评测前核对共享盘仍挂载、最终权重仍存在。
+
+### 二十四.11、LIBERO 闭环评测完成（2026-12-07 01:49，UTC+8）
+
+- 先完成 `libero_spatial` 10 episode 冒烟。原始官方服务端与客户端存在协议错位：客户端发送 `observation/image` 等键、`prompt` 与 `uint8` HWC NumPy 图像，服务端预期 `observation.images.image` 等键、`task` 与张量；另本次 RLDS 转换保留夹爪 −1/+1 标签，服务端原有 `1−2g` 变换针对 0/1 标签，导致夹爪方向反转。修正前端到端冒烟为 **2/10**；保持权重、seed、任务不变，仅修正评测接口后为 **9/10**。修正后代码 diff 与环境版本入 [结果目录](../results/vjepa_policy_eval_20261206/)，可由仓库 [补丁脚本](../tools/vjepa_policy_repro/fix_libero_eval_protocol.py) 在固定提交上重放。训练权重未改。
+- 四卡并行首次全量启动发现 MuJoCo EGL 在本容器仅枚举设备 0，官方启动器将客户端 `CUDA_VISIBLE_DEVICES` 缩到单卡、又传物理 GPU 号 1/2/3，后三套初始化失败；18:47 主动中断该不完整运行（exit 130，不计正式结果）。将仿真客户端设为可见四卡但 EGL 统一设备 0，策略服务仍按 GPU 0–3 分卡；四套各 1 task×1 trial 短检查 `exit_code=0`、4/4 完整。
+- **正式 40 任务×50 episode（2,000）评测**：12-06 18:55:53 至 12-07 01:49:53，`run_status.txt exit_code=0`，四套 `.status=0`，`worker_failures=0`。Spatial **487/500=97.4%**；Object **500/500=100%**；Goal **483/500=96.6%**；LIBERO-10 **477/500=95.4%**；合计 **1947/2000=97.35%**。逐 episode JSONL 独立核对各任务 50 个不同 episode ID、总数和成功数均与汇总一致，见 [完整评测结果](../results/vjepa_policy_eval_20261206/README.md)。
+- 按 §二十四预注册的 ≥95.0% 门槛，本次 **From Scratch 干净 LIBERO 基线复现成功**；与论文 97.25% 报告值相差 +0.10 个百分点。此判断须连同评测接口补丁、原始数据转换及单卡→四卡续训的 AdamW 动量/数据位置偏离一起报告。尚未评测 LIBERO-Plus，也尚未在此架构上实现和评测 CAPE/ID 两组；本次结果不回答抗环境扰动比较问题。
+- 已建立[协作者交付清单](VJEPA_POLICY_HANDOFF.md)：最终 checkpoint、配套统计、视觉编码器、40 个 T5 缓存、逐文件哈希和评测补丁。普通 Git 只存小型记录与统计文件；大权重和缓存仍须共享盘访问或另行传输。下一阶段先备份权重，再设计同一架构上的 CAPE/ID 接入与一致的扰动评测。

@@ -1,0 +1,12 @@
+/root/shared-nvme/vjepa_policy/.venv/lib/python3.12/site-packages/timm/models/layers/__init__.py:49: FutureWarning: Importing from timm.models.layers is deprecated, please import via timm.layers
+  warnings.warn(f"Importing from {__name__} is deprecated, please import via timm.layers", FutureWarning)
+INFO:root:Starting policy server (host=p-a6a8e1684f46-ackcs-00gjibfx, ip=10.64.16.150, port=14003)
+INFO:websockets.server:server listening on 0.0.0.0:14003
+INFO:websockets.server:HTTP response sent (200 OK)
+INFO:websockets.server:connection closed
+INFO:websockets.server:connection open
+/root/shared-nvme/vjepa_policy/VJEPA-Policy/src/vjepa_policy/policy_serving/libero.py:1062: UserWarning: The given NumPy array is not writable, and PyTorch does not support non-writable tensors. This means writing to this tensor will result in undefined behavior. You may want to copy the array to protect its data or make it writable before converting it to a tensor. This type of warning will be suppressed for the rest of this program. (Triggered internally at /pytorch/torch/csrc/utils/tensor_numpy.cpp:203.)
+  state = state if isinstance(state, torch.Tensor) else torch.as_tensor(state)
+/usr/lib/python3.12/contextlib.py:105: FutureWarning: `torch.backends.cuda.sdp_kernel()` is deprecated. In the future, this context manager will be removed. Please see `torch.nn.attention.sdpa_kernel()` for the new context manager, with updated signature.
+  self.gen = func(*args, **kwds)
+INFO:websockets.server:connection closed

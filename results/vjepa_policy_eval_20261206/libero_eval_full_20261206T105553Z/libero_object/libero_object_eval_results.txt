@@ -1,0 +1,15 @@
+Task suite name: libero_object
+Total success rate: 1.0
+Total episodes: 500
+Total success: 500
+Task results:
+  [00] 50/50 (1.0000) - pick up the alphabet soup and place it in the basket
+  [01] 50/50 (1.0000) - pick up the cream cheese and place it in the basket
+  [02] 50/50 (1.0000) - pick up the salad dressing and place it in the basket
+  [03] 50/50 (1.0000) - pick up the bbq sauce and place it in the basket
+  [04] 50/50 (1.0000) - pick up the ketchup and place it in the basket
+  [05] 50/50 (1.0000) - pick up the tomato sauce and place it in the basket
+  [06] 50/50 (1.0000) - pick up the butter and place it in the basket
+  [07] 50/50 (1.0000) - pick up the milk and place it in the basket
+  [08] 50/50 (1.0000) - pick up the chocolate pudding and place it in the basket
+  [09] 50/50 (1.0000) - pick up the orange juice and place it in the basket

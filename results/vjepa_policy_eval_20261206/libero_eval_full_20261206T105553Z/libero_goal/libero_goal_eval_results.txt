@@ -1,0 +1,15 @@
+Task suite name: libero_goal
+Total success rate: 0.966
+Total episodes: 500
+Total success: 483
+Task results:
+  [00] 49/50 (0.9800) - open the middle drawer of the cabinet
+  [01] 48/50 (0.9600) - put the bowl on the stove
+  [02] 49/50 (0.9800) - put the wine bottle on top of the cabinet
+  [03] 44/50 (0.8800) - open the top drawer and put the bowl inside
+  [04] 50/50 (1.0000) - put the bowl on top of the cabinet
+  [05] 49/50 (0.9800) - push the plate to the front of the stove
+  [06] 49/50 (0.9800) - put the cream cheese in the bowl
+  [07] 50/50 (1.0000) - turn on the stove
+  [08] 50/50 (1.0000) - put the bowl on the plate
+  [09] 45/50 (0.9000) - put the wine bottle on the rack

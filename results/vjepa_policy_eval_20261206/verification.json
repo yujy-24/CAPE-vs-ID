@@ -1,0 +1,27 @@
+{
+  "suites": {
+    "libero_spatial": {
+      "episodes": 500,
+      "successes": 487,
+      "success_rate": 0.974
+    },
+    "libero_object": {
+      "episodes": 500,
+      "successes": 500,
+      "success_rate": 1.0
+    },
+    "libero_goal": {
+      "episodes": 500,
+      "successes": 483,
+      "success_rate": 0.966
+    },
+    "libero_10": {
+      "episodes": 500,
+      "successes": 477,
+      "success_rate": 0.954
+    }
+  },
+  "episodes": 2000,
+  "successes": 1947,
+  "success_rate": 0.9735
+}
