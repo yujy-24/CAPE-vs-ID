@@ -58,6 +58,15 @@ df -h /root/shared-nvme
 - 第二次冒烟 `libero_eval_smoke_20261206T101314Z`：服务端通过 `/healthz`，客户端导入 LIBERO 场景缺 `easydict`，`exit_code=1`、0 episode。仅在仿真环境补装 `easydict==1.9`；随后又发现缺 `gym`，补装 `gym==0.25.2`，`OffScreenRenderEnv` 导入通过。
 - 第三次冒烟 `libero_eval_smoke_20261206T101556Z`：服务端与客户端连接，首个推理请求报 `KeyError: 'observation.images.image'`，`exit_code=1`、0 完成 episode。训练检查点与服务端使用规范键，官方 LIBERO 客户端却发送 `observation/image`、`observation/state`。远端仅将请求中相机当前/过去帧、状态共五个键映射到规范键；还将 `prompt` 改为服务端读取的 `task: [description]`。
 - 第四次冒烟 `libero_eval_smoke_20261206T101838Z`：客户端发送 `uint8` HWC NumPy 图像，服务端 `_to_uint8_hwc` 只接受 PyTorch CHW 浮点张量，首请求报 `AttributeError: 'numpy.ndarray' object has no attribute 'float'`，`exit_code=1`、0 完成 episode。远端服务端增加 NumPy `uint8` HWC 分支，保持像素不变；原张量分支保留。远端源码仅改评测接口，**无训练重跑**。
-- 第五次冒烟 `libero_eval_smoke_20261206T102144Z`：服务端已成功响应推理、客户端完成至少 3/10 episode，未再出现上述协议错误；最终退出码和成功率待本次冒烟结束补记。此前失败的 0-episode 冒烟均不计入正式成功率。
+- 第五次冒烟 `libero_eval_smoke_20261206T102144Z`：服务端成功响应推理，客户端完整完成 10/10 episode；`exit_code=0`，`libero_spatial` **2/10=20%**，任务 0、6 成功。说明端到端评测链路已通，但表现远低于预注册复现目标，不能立即将 2,000 episode 正式评测当作常规收尾。
+- 进一步核查训练输入与服务端动作接口：四套转换后的训练 Parquet 的夹爪动作均为 **−1/+1**，示例 episode 在动作从 −1 切到 +1 后，两指位置从约 ±0.04 向 0 收拢，支持 −1=张开、+1=闭合。`dataset_stats.json` 的动作最后一维 `q01=-1, q99=+1`。官方服务端 `to_env_action()` 却执行 `g_env=1−2g_model`，这是针对 0/1 训练标签的映射；对本次 −1/+1 标签会翻转夹爪方向。远端仅移除该映射，保留 `np.sign` 二值化和其他动作处理；静态检查输入 `[-1,+1]` 输出 `[-1,+1]` 通过。**这是按本次实际数据口径修复评测接口，不改变权重。**
+- 第六次冒烟 `libero_eval_smoke_20261206T103548Z` 于 18:42:59 结束：与第五次同一检查点、seed、任务、仿真设置，只改夹爪输出映射；`exit_code=0`，10/10 episode 均计入，**9/10=90%**，仅 task 6 失败。与同一 10 个任务、未修正映射的 2/10 相比提高 7 个成功 episode，支持夹爪标签口径是主要接口错误。10 个 episode 只用于验证链路，不能代表正式 2,000 episode 成功率。原始汇总保存在远端 `runs/libero_eval_smoke_20261206T103548Z/summary.txt`。
+- 四卡正式评测 `libero_eval_full_20261206T104405Z` 于 18:44:05 启动，远端 `tmux` 会话 `libero_eval_full_4gpu` 正在运行；`EVAL_SUITES=libero_spatial,libero_object,libero_goal,libero_10`、`EVAL_GPUS=0,1,2,3`、每任务 50 次、seed 7、replan 16、stride 4、EGL、`RECORD_VIDEO=0`。四个 suite 的 runner 日志文件已创建，最终 `run_status.txt`/`summary.txt` 待结束后核验。训练权重未修改；正式评测使用上述评测接口补丁。
 
-评测仍使用 `NUM_TRIALS_PER_TASK=1`、`libero_spatial` 10 个任务、seed 7、replan 16、stride 4、EGL，并关闭视频录制以保护共享盘空间。完整 2,000 episode 正式评测尚未启动。
+**18:47 修订：第一次四卡正式评测已主动停止**，`exit_code=130`，不计入正式结果。实际检查显示 `libero_object/goal/10` 客户端导入 MuJoCo 时因 `MUJOCO_EGL_DEVICE_ID` 与 `CUDA_VISIBLE_DEVICES` 映射不一致失败；只有 spatial 开始运行。官方启动器给每个客户端只暴露单张卡并传物理卡号 1/2/3，MuJoCo 在该客户端只见设备 0；单把 ID 改为 0 又被 robosuite 检查拒绝，因为 0 不在原 `CUDA_VISIBLE_DEVICES=1/2/3` 内。进一步实测本容器的 MuJoCo EGL 仅枚举**一个**渲染设备（0），尽管四张计算卡可见。因此远端评测启动器仅对仿真客户端设 `CUDA_VISIBLE_DEVICES=0,1,2,3` 且 `MUJOCO_EGL_DEVICE_ID=0`，四个策略服务仍按 0/1/2/3 分卡。`EGL0_IMPORT_OK` 已通过。
+
+四套并行短检查 `libero_eval_probe_20261206T105231Z` 于 18:52:31–18:55:16 运行，`exit_code=0`；四套各完成 1/1 episode、`successful_suites: 4/4`、`worker_failures: 0`，总体 4/4。这仅验证四卡服务和同一 EGL 设备上的并行仿真链路，不代表完整成功率。
+
+**正式评测重新启动（18:55:53）**：新目录 `runs/libero_eval_full_20261206T105553Z`，远端 tmux `libero_eval_full_4gpu_v2`；启动检查为 `RUNNING`。四套每任务 50 次，共目标 2,000 episode，`RECORD_VIDEO=0`，检查点、统计文件、seed 与短检查一致。远端评测源码差异保存在 `patches/libero_eval_protocol.diff`，SHA-256 `e58ebaad4343c0e5c80cb5e83e3ccf5240882b9c36ced8588008ea64a55a5aa9`；后续须以新目录 `run_status.txt`、四套 `.status`、`summary.txt` 和总 episode 数判断完成。
+
+冒烟使用 `NUM_TRIALS_PER_TASK=1`、`libero_spatial` 10 个任务、seed 7、replan 16、stride 4、EGL。正式评测按官方 40×50 协议启动，并关闭视频录制以保护共享盘空间。上述服务端/客户端与 EGL 启动器补丁只存在于远端工作副本；仓库的复现脚本对固定提交施加同样的评测接口改动，正式论文/报告应单独标注该协议修复。

@@ -66,8 +66,28 @@ def main() -> None:
         return image.permute(1, 2, 0).cpu().numpy()
 '''
     server_text = replace_once_or_done(text, old, new)
+    # This run's RLDS-to-LeRobot converter preserved raw LIBERO gripper
+    # commands (-1=open, +1=close). The upstream serving adapter assumes
+    # 0/1 labels, so its 1-2*g conversion reverses these commands.
+    gripper_conversion = "    action[..., -1] = 1.0 - 2.0 * action[..., -1]\n"
+    if server_text.count(gripper_conversion) == 1:
+        server_text = server_text.replace(gripper_conversion, "")
+    elif server_text.count(gripper_conversion) != 0:
+        raise ValueError("Unexpected gripper conversion block")
+    launcher = repo / "examples/libero/evaluate_policy.sh"
+    launcher_text = replace_once_or_done(
+        launcher.read_text(),
+        '"MUJOCO_EGL_DEVICE_ID=$gpu"',
+        '"MUJOCO_EGL_DEVICE_ID=0"',
+    )
+    launcher_text = replace_once_or_done(
+        launcher_text,
+        '    "CUDA_VISIBLE_DEVICES=$gpu"\n',
+        '    "CUDA_VISIBLE_DEVICES=${EVAL_GPUS:-0,1,2,3}"\n',
+    )
     client.write_text(client_text)
     server.write_text(server_text)
+    launcher.write_text(launcher_text)
     print("LIBERO_EVAL_PROTOCOL_OK", repo)
 
 

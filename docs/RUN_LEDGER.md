@@ -55,4 +55,9 @@
 | 时间（UTC+8） | 运行 ID | 事件 | 可核查内容 |
 |---|---|---|---|
 | 17:59–18:19 | 前四次 10-episode 冒烟 | `failed` | 依次暴露 PyArrow/NumPy 运行时冲突、仿真端缺 `easydict`/`gym`、相机键不匹配、NumPy 图像与服务端张量假设不匹配；均未形成完整评测结果。失败目录和原始日志保存在远端 `runs/libero_eval_smoke_*`。 |
-| 18:21:44 | `libero_eval_smoke_20261206T102144Z` | `started` | 修复依赖与评测请求协议后启动；已见服务端正常推理且前 3/10 episode 完成，最终退出码和完整成功率待补。评测专用源码差异已保存为远端 `patches/libero_eval_protocol.diff`，复现脚本见 [`fix_libero_eval_protocol.py`](../tools/vjepa_policy_repro/fix_libero_eval_protocol.py)。 |
+| 18:21:44–18:32:12 | `libero_eval_smoke_20261206T102144Z` | `completed: smoke` | 修复依赖与评测请求协议后，服务端和仿真完整运行 10/10 episode，`exit_code=0`；成功 **2/10=20%**。评测专用源码差异已保存为远端 `patches/libero_eval_protocol.diff`，复现脚本见 [`fix_libero_eval_protocol.py`](../tools/vjepa_policy_repro/fix_libero_eval_protocol.py)。 |
+| 18:35:48–18:42:59 | `libero_eval_smoke_20261206T103548Z` | `completed: smoke` | 同一 10 个 episode，修正夹爪输出映射后 `exit_code=0`、**9/10=90%**；仅 task 6 失败。该冒烟只验证评测链路，不作为正式成功率。 |
+| 18:44:05 | `libero_eval_full_20261206T104405Z` | `started` | 4×RTX 4090 并行四套 LIBERO；每任务 50 次，共目标 2,000 episode，视频关闭。远端 tmux `libero_eval_full_4gpu` 与四套 runner 日志已出现；最终退出码、覆盖数和成功率待任务结束核验。 |
+| 18:47:07 | 同一首次四卡全量 | `interrupted` | 后三套客户端因 MuJoCo/robosuite 的 EGL 设备编号与 `CUDA_VISIBLE_DEVICES` 映射冲突，尚未形成完整四套结果；主动中断，`exit_code=130`。不得计为正式评测。 |
+| 18:52:31–18:55:16 | `libero_eval_probe_20261206T105231Z` | `completed: four-suite probe` | 仿真客户端共用此容器唯一的 EGL 设备 0；四个策略服务仍各用一张 GPU。四套各 1 task×1 trial 均计入，`exit_code=0`、`successful_suites: 4/4`、`worker_failures: 0`。 |
+| 18:55:53 | `libero_eval_full_20261206T105553Z` | `started` | 修正评测接口后的新四卡全量运行，tmux `libero_eval_full_4gpu_v2`；目标 40×50=2,000 episode，视频关闭。远端 `patches/libero_eval_protocol.diff` SHA-256 `e58ebaad4343c0e5c80cb5e83e3ccf5240882b9c36ced8588008ea64a55a5aa9`。完成状态及成功率待用户后续核验。 |
