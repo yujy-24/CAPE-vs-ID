@@ -49,3 +49,15 @@ df -h /root/shared-nvme
 ```
 
 第 8000 步哈希、实际恢复步数和最终产物哈希已补记。训练完成但闭环评测尚未开展；后续先做 10-episode 评测冒烟，再做预注册的完整 2,000-episode LIBERO 评测，并另测扰动场景。
+
+## 2026-12-06：LIBERO 闭环评测环境与冒烟（进行中）
+
+用户授权通过密码 SSH 登录租用实例排查；密码未写入仓库。评测继续使用训练好的 `checkpoint_step021360.pt` 与匹配的 `dataset_stats.json`，未改模型权重。官方代码仍固定 `d0e75c4`；为打通官方客户端与服务端协议，远端工作副本已产生**评测专用**源码 diff，备份及 `git diff` 存在 `/root/shared-nvme/vjepa_policy/patches/`，可由 [复现脚本](../tools/vjepa_policy_repro/fix_libero_eval_protocol.py) 对固定提交重新生成。
+
+- 策略服务环境：先前把 `.[serving,libero]` 装入训练 `.venv`，令 NumPy 降至 1.26.4，而 PyArrow 26.0.1 在导入时要求 NumPy ≥2。首次冒烟 `libero_eval_smoke_20261206T095959Z` 在服务端导入阶段失败，`exit_code=1`、0 episode。因 `openpi-client 0.1.2` 要求 NumPy <2，将策略环境固定为 **NumPy 1.26.4 + PyArrow 17.0.0**；`pip check` 与 `PolicyServingConfig/VJEPAPolicyServing` 导入通过。仿真客户端单独使用 `.venv-libero`。
+- 第二次冒烟 `libero_eval_smoke_20261206T101314Z`：服务端通过 `/healthz`，客户端导入 LIBERO 场景缺 `easydict`，`exit_code=1`、0 episode。仅在仿真环境补装 `easydict==1.9`；随后又发现缺 `gym`，补装 `gym==0.25.2`，`OffScreenRenderEnv` 导入通过。
+- 第三次冒烟 `libero_eval_smoke_20261206T101556Z`：服务端与客户端连接，首个推理请求报 `KeyError: 'observation.images.image'`，`exit_code=1`、0 完成 episode。训练检查点与服务端使用规范键，官方 LIBERO 客户端却发送 `observation/image`、`observation/state`。远端仅将请求中相机当前/过去帧、状态共五个键映射到规范键；还将 `prompt` 改为服务端读取的 `task: [description]`。
+- 第四次冒烟 `libero_eval_smoke_20261206T101838Z`：客户端发送 `uint8` HWC NumPy 图像，服务端 `_to_uint8_hwc` 只接受 PyTorch CHW 浮点张量，首请求报 `AttributeError: 'numpy.ndarray' object has no attribute 'float'`，`exit_code=1`、0 完成 episode。远端服务端增加 NumPy `uint8` HWC 分支，保持像素不变；原张量分支保留。远端源码仅改评测接口，**无训练重跑**。
+- 第五次冒烟 `libero_eval_smoke_20261206T102144Z`：服务端已成功响应推理、客户端完成至少 3/10 episode，未再出现上述协议错误；最终退出码和成功率待本次冒烟结束补记。此前失败的 0-episode 冒烟均不计入正式成功率。
+
+评测仍使用 `NUM_TRIALS_PER_TASK=1`、`libero_spatial` 10 个任务、seed 7、replan 16、stride 4、EGL，并关闭视频录制以保护共享盘空间。完整 2,000 episode 正式评测尚未启动。

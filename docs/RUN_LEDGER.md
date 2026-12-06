@@ -47,3 +47,12 @@
 | 12-03 08:14:13 | 同一四卡续训 | `completed: training + artifacts verified` | 从单卡 `checkpoint_step004000.pt` 恢复，`[resume] ... at step=4000`；日志显示 step 21360 完成，`exit_code=0`（[训练摘录](../results/vjepa_policy_remote_20261202/final_training_evidence.txt)）。最终 `checkpoint_step021360.pt` 约 2.3G，SHA-256 `3498971cd364028a061cedd4d48eec1b91fc65190e702812c4ebac9693b889d6`；`dataset_stats.json` SHA-256 `0369d5aaf44f0c050a4610a10a8db0d13801c9dd8f3880f50d3570a8e1161a4d`（[产物摘录](../results/vjepa_policy_remote_20261202/final_artifacts_evidence.txt)）。尚无闭环评测。 |
 
 四卡续训会重置 AdamW 动量和数据流位置；日志 `step/s` 在恢复后初期虚高。当前训练与最终产物摘要已核验；闭环评测后补记 `evaluated`。
+
+## V-JEPA Policy LIBERO 闭环评测（2026-12-06）
+
+使用同一 21,360 步检查点、统计文件和编码器；四卡实例，先对 `libero_spatial` 做 10 episode 冒烟。详细接口修正与日志目录见 [远端运行记录](VJEPA_POLICY_REMOTE_RUN.md)。
+
+| 时间（UTC+8） | 运行 ID | 事件 | 可核查内容 |
+|---|---|---|---|
+| 17:59–18:19 | 前四次 10-episode 冒烟 | `failed` | 依次暴露 PyArrow/NumPy 运行时冲突、仿真端缺 `easydict`/`gym`、相机键不匹配、NumPy 图像与服务端张量假设不匹配；均未形成完整评测结果。失败目录和原始日志保存在远端 `runs/libero_eval_smoke_*`。 |
+| 18:21:44 | `libero_eval_smoke_20261206T102144Z` | `started` | 修复依赖与评测请求协议后启动；已见服务端正常推理且前 3/10 episode 完成，最终退出码和完整成功率待补。评测专用源码差异已保存为远端 `patches/libero_eval_protocol.diff`，复现脚本见 [`fix_libero_eval_protocol.py`](../tools/vjepa_policy_repro/fix_libero_eval_protocol.py)。 |
