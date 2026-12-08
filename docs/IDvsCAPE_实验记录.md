@@ -735,6 +735,13 @@ macro Hit@1 差 +3.8pt、Hit@5 差 +2.5pt、MRR 差 +2.5pt，全部同向。
 
 **下一步（预注册顺序）**：D2 多样性闸门（N=32 分块 4×8，失败富集子集 oracle−native，kill line <+5pt 砍 A 线）→ D3 flow velocity-MSE 零训练基线 → A0 分叉标签管线（含分叉确定性检查）。
 
+### A0/D2 开工：失败富集子集锁定 + fork 采集器建成（2026-12-09 凌晨）
+
+- **失败富集子集=官方 4090 评测的 13 个 libero_spatial 失败实例**（`results/vjepa_policy_eval_20261206/.../libero_spatial/episodes.jsonl`，success=false 全集）：task2/ep37、task3/ep39、task4/{9,10,18,31,47}（独占 5 个=最难任务）、task5/{21,34}、task6/ep21、task7/{20,26}、task9/ep46。本机同 seed(7)+同 init state 复跑即天然失败富集，无需海量筛查。
+- **仿真依赖装入 vjepa-policy 环境**（fork 需仿真+推理同进程）：`pip install --no-deps` robosuite 1.4.1 / mujoco 3.2.3 / gym 0.25.2 / bddl 3.6.0 + 传递依赖（pyopengl、numba、future、pyparsing 等，对照 libero-eval 包清单补齐）；**numpy 1.26.4 / torch 2.6.0+cu126 未动**，EGL 冒烟通过（task2 ep37 实例建环境+步进+渲染正常，state 92 维）。serving 契约零改动。
+- **`a0_fork_pilot.py` 建成**：① 逐字复刻官方客户端控制回路（wait 10 步 dummy、replan=16、frame_stride=4 滚动历史、180° 旋转[resize_with_pad 在 256 恒等，已读 openpi_client 源码确认]、8 维 proprio、max_steps=220）；② 纯本机筛查 pass（记录 13 实例本机原生成败）；③ fork pass：每集至多 10 个重规划边界×N=32 候选（4×8 分块、固定种子槽 CAND_SEED+b）×16 控制步 rollout，dump=候选 chunk 全量+逐步 done+候选终态全物体 body_xpos+fork 点观测四联图+proprio（供 D3/A1 离线复算）；④ 预注册确定性检查三项（首 fork 点执行）：chunk-repeat 同种子两次、restore-repeat 恢复重放两次、in-place vs restore 保真——全部逐位比对。
+- 预计耗时：确定性模式 ~5 分钟 → 全量 13 实例 ~2 小时（后台）。
+
 ### W6c：学长对齐清单（草稿，2026-12-09 晨会用）
 
 1. **主线锚定**：CAPE/ID 接入的正式评测主线定为 **LIBERO-Plus**（VLA-Retain arXiv:2610.27698 七维扰动），clean LIBERO 只作平价守门（97.35% 不得显著掉）。三口径=clean 平价 / LIBERO-Plus / 失败富集子集。同类参照：Fast-WAM≈51.5、Next-WAM 72.5（2612.05971）、ResWAM 81.1（2611.19559）——都还是演示监督，我们的区分度=自身后果监督源 + 部署期 best-of-N。
