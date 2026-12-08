@@ -672,3 +672,17 @@ macro Hit@1 差 +3.8pt、Hit@5 差 +2.5pt、MRR 差 +2.5pt，全部同向。
 ### 本机/远端分工
 
 本机 8G = D1 特征导出与探针、D3、打分头训练、A0 分叉开发与小样；4090 = D2（若本机显存不够）、A3 正式闭环、C 线微调、LIBERO-Plus 全量。
+
+## 二十六、交付资产本机落地与本机评测环境搭建（2026-12-08 晚，进行中）
+
+### W0：Release 交付本机核验（部分完成）
+
+- Release `vjepa-policy-libero-scratch-v1`（zpz1217 2026-12-08 01:45 UTC 发布，5 资产共 2,408,915,950 B）：T5 缓存包 `vjepa_policy_t5_cache.tar` 84,019,200 B，SHA-256 `382c5903…52ad` 与 manifest 逐字节一致 ✓，已解出 40 个 `cache/libero_t5/*.t5_len128.pt` 到本机 BASE=`E:\world_model\vjepa_policy\`。
+- 编码器 `weights/vjepa2_1_vitl_dist_vitG_384.pt`（11-30 已下）5,151,198,524 B，SHA-256 `7ea9b7cb…838c6` 复验 OK ✓；`dataset_stats.json` 自仓库 Git 副本复制到 `runs/full_4gpu_seed7_20261202T015921Z/` 与 `cache/libero_quantile_stats.json`（SHA 与远端一致）✓。
+- 检查点三分卷走本机代理（`curl -x http://127.0.0.1:7897`，直连 <160KB/s 且断流，见 §二十五）后台续传中，完成后按 `SHA256SUMS` 分卷校验 + 拼装 + 终值 `3498971c…889d6` 复验，结果另记。
+
+### W1：本机（RTX 4070 Laptop 8G + WSL2）评测环境搭建（开始）
+
+- 官方代码重新钉提交克隆：`breez3young/VJEPA-Policy` `release` 分支 HEAD = `d0e75c4`（训练所用同一提交），浅克隆到 `E:\world_model\vjepa_policy\VJEPA-Policy-release\`，计划 `pip install -e` 覆盖 `vjepa-policy` 环境内旧指向；LIBERO 仿真源沿用本机已有 `/home/yjy/LIBERO`，实测 HEAD 即钉住的 `8f1084e` ✓。
+- 新建 WSL conda env `libero-eval`（不动旧 `libero` env——那是 LaWAM 旧工作、robosuite 1.4.0/mujoco 3.3.2/bddl 1.0.1 与本次配方不符），按远端实测清单装：`robosuite==1.4.1 mujoco==3.2.3 gym==0.25.2 numpy==1.26.4 bddl==3.6.0 openpi-client==0.1.2 tyro==1.0.17 imageio-ffmpeg==0.8.2 termcolor==3.3.0` + LIBERO editable（`pip list` 对照远端 `manifests/libero_eval_pip_list.txt`）。
+- 就位后顺序：`fix_libero_eval_protocol.py` 打补丁 → EGL 渲染冒烟 → 检查点就位后 serve_policy + run_libero_client 单任务单次冒烟（记录 8G 显存峰值/每步延迟）。环境搭建与冒烟结果完成后另记。
