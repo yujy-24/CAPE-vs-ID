@@ -686,3 +686,7 @@ macro Hit@1 差 +3.8pt、Hit@5 差 +2.5pt、MRR 差 +2.5pt，全部同向。
 - 官方代码重新钉提交克隆：`breez3young/VJEPA-Policy` `release` 分支 HEAD = `d0e75c4`（训练所用同一提交），浅克隆到 `E:\world_model\vjepa_policy\VJEPA-Policy-release\`，计划 `pip install -e` 覆盖 `vjepa-policy` 环境内旧指向；LIBERO 仿真源沿用本机已有 `/home/yjy/LIBERO`，实测 HEAD 即钉住的 `8f1084e` ✓。
 - 新建 WSL conda env `libero-eval`（不动旧 `libero` env——那是 LaWAM 旧工作、robosuite 1.4.0/mujoco 3.3.2/bddl 1.0.1 与本次配方不符），按远端实测清单装：`robosuite==1.4.1 mujoco==3.2.3 gym==0.25.2 numpy==1.26.4 bddl==3.6.0 openpi-client==0.1.2 tyro==1.0.17 imageio-ffmpeg==0.8.2 termcolor==3.3.0` + LIBERO editable（`pip list` 对照远端 `manifests/libero_eval_pip_list.txt`）。
 - 就位后顺序：`fix_libero_eval_protocol.py` 打补丁 → EGL 渲染冒烟 → 检查点就位后 serve_policy + run_libero_client 单任务单次冒烟（记录 8G 显存峰值/每步延迟）。环境搭建与冒烟结果完成后另记。
+
+### W0 完成（2026-12-08 16:29）
+
+检查点三分卷（1,073,741,824 × 2 + 261,432,302 B）经本机代理下载、分卷 SHA 逐一 OK，拼装后终值 **`3498971cd364028a061cedd4d48eec1b91fc65190e702812c4ebac9693b889d6` 与 manifest 一致** ✓，已放入本机 `E:\world_model\vjepa_policy\runs\full_4gpu_seed7_20261202T015921Z\`。至此 Release 四项交付资产（检查点 / T5 缓存 / 冻结编码器 / dataset_stats）本机全部 SHA 核验通过，BASE 目录结构与 manifest 相对路径一致，任何协作者可按 [交付文档](VJEPA_POLICY_HANDOFF.md) 用 `sha256sum -c manifests/vjepa_policy_delivery.sha256` 复核。Release 入口：<https://github.com/yujy-24/CAPE-vs-ID/releases/tag/vjepa-policy-libero-scratch-v1>。
