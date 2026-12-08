@@ -742,6 +742,11 @@ macro Hit@1 差 +3.8pt、Hit@5 差 +2.5pt、MRR 差 +2.5pt，全部同向。
 - **`a0_fork_pilot.py` 建成**：① 逐字复刻官方客户端控制回路（wait 10 步 dummy、replan=16、frame_stride=4 滚动历史、180° 旋转[resize_with_pad 在 256 恒等，已读 openpi_client 源码确认]、8 维 proprio、max_steps=220）；② 纯本机筛查 pass（记录 13 实例本机原生成败）；③ fork pass：每集至多 10 个重规划边界×N=32 候选（4×8 分块、固定种子槽 CAND_SEED+b）×16 控制步 rollout，dump=候选 chunk 全量+逐步 done+候选终态全物体 body_xpos+fork 点观测四联图+proprio（供 D3/A1 离线复算）；④ 预注册确定性检查三项（首 fork 点执行）：chunk-repeat 同种子两次、restore-repeat 恢复重放两次、in-place vs restore 保真——全部逐位比对。
 - 预计耗时：确定性模式 ~5 分钟 → 全量 13 实例 ~2 小时（后台）。
 
+### A0 闸门通过：分叉确定性三项逐位一致（2026-12-09 凌晨）
+
+- **预注册确定性检查全部通过（maxdiff=0.0，逐位一致）**：① chunk-repeat 同种子两次推理完全相同（GPU 推理确定）；② restore-repeat 恢复状态重放两次终态 body_xpos 逐位一致；③ in-place 连续执行 vs 恢复重放逐位一致（`regenerate_obs_from_state` 保真，MuJoCo warmstart 未引入偏差）。**分叉标签无仿真随机性污染，A0 前提成立**，全量 13 实例采集已启动。
+- **筛查首例即关键观察**：task2/ep37 官方 4090 评测**失败**、本机换流噪声种子（SCREEN_SEED 流）**SUCCESS（102 步）**——同一实例不同噪声流结果翻转，重采样余量存在的直接证据；同时说明"失败富集"须按**状态级**（本候选无进展而其他候选有）而非回合级定义，D2 分析按此执行并如实报告。
+
 ### W6c：学长对齐清单（草稿，2026-12-09 晨会用）
 
 1. **主线锚定**：CAPE/ID 接入的正式评测主线定为 **LIBERO-Plus**（VLA-Retain arXiv:2610.27698 七维扰动），clean LIBERO 只作平价守门（97.35% 不得显著掉）。三口径=clean 平价 / LIBERO-Plus / 失败富集子集。同类参照：Fast-WAM≈51.5、Next-WAM 72.5（2612.05971）、ResWAM 81.1（2611.19559）——都还是演示监督，我们的区分度=自身后果监督源 + 部署期 best-of-N。
