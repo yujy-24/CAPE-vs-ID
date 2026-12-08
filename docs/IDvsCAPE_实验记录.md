@@ -749,7 +749,35 @@ macro Hit@1 差 +3.8pt、Hit@5 差 +2.5pt、MRR 差 +2.5pt，全部同向。
 
 ### A0 全量首跑事故与修复：horizon 计数器（2026-12-09）
 
-全量首跑在实例 1 的第 2 个 fork 处崩溃：`ValueError: executing action in terminated episode`。根因=robosuite `BaseEnv` 的 horizon 记账（LIBERO horizon=1000）在 **mj_state 之外**——fork 的 32 候选 ×16 步全部累进 `env.env.timestep`，累计超 1000 后 `self.done=True`，后续 `env.step` 一律拒绝。修复=fork 时保存 `(timestep, done)`，每次 `regenerate_obs_from_state` 后一并还原（原生回合 ≤230 步永远碰不到 horizon，语义零改变）；此修复只动记账、不动物理，已通过的确定性三项检查不受影响。重启全量采集（~2h）。教训入库：**MuJoCo state 不含 robosuite 层的全部 episode 状态，fork 必须同时还原框架层计数器**。
+全量首跑在实例 1 的第 2 个 fork 处崩溃：`ValueError: executing action in terminated episode`。根因=robosuite `BaseEnv` 的 horizon 记账（LIBERO horizon=1000）在 **mj_state 之外**——fork 的 32 候选 ×16 步全部累进 `env.env.timestep`，累计超 1000 后 `self.done=True`，后续 `env.step` 一律拒绝。修复=fork 时保存 `(timestep, done)`，每次 `regenerate_obs_from_state` 后一并还原（原生回合 ≤230 步永远碰不到 horizon，语义零改变）；此修复只动记账、不动物理，已通过的确定性三项检查不受影响。教训入库：**MuJoCo state 不含 robosuite 层的全部 episode 状态，fork 必须同时还原框架层计数器**。
+
+## 二十七、A0/D2/D3 结果：fork 采集收官与预注册闸门判决（2026-12-09 凌晨）
+
+### 采集收官
+
+13/13 实例全量落盘（109 个 fork 状态 × 32 候选 × 16 步 rollout；horizon 修复后全程无事故，~4.5h）。
+
+### 关键观察 0：官方失败实例本机 13/13 全部成功
+
+纯本机筛查（SCREEN_SEED 流）：13 个官方 4090 评测失败实例**全部 SUCCESS**（102–147 步）。反过来 task4/ep10 筛查成功、forkpass（不同流）失败。**干净域的回合级失败 = 噪声流可翻转事件**：同一策略、同一初始状态，不同流噪声结局不同——这本身是重采样影响回合结局的群体级证据，但也意味着"回合级失败富集"不可跨种子复用，D2 须按状态级判读（下文照此执行）。
+
+### D2 多样性闸门：按预注册口径 headroom=+0.0pt（kill line +5pt）——闸门未过，但代理钝感有实据
+
+- **done 尺度**（预注册判据）：native 候选 done 率 7.34% vs oracle(any-of-32) 7.34%，**headroom = +0.0pt < +5pt ⇒ 按预注册字面，A 线应砍**。
+- **进度尺度**（支撑证据）：oracle−native = +2.1mm（碗→板距离，16 步内），中位数 +0.2mm；oracle>native 仅 58.7% 状态且幅度毫米级。
+- **代理钝感的结构性原因**：109 状态里 63 个"有信号"状态（s.std>1e-4 或任一候选 done），但预抓取阶段碗不动 ⇒ 全候选同分（地板效应）；近终点状态则全候选都能完成。16 步短 rollout 的 0/1 型抓取门控进度信号在操作任务上没有判别力——这是 M0 驾驶 PDM 短视界方法学**不可直接平移**到操作任务的实证。
+- **反方向证据**（不许忽略）：种子流翻转双向发生（官方失败→本机成功 13/13；本机成功→另一流失败 1 例）说明流噪声在**整回合尺度**上确实决定结局，只是 16 步窗口看不见。预注册闸门的字面判决与"代理没有判别力"两个事实并存，**A 线生死不应由钝感代理单独裁决**——已启动回合级 oracle 救援实验（见下），最终裁决权留给晨会。
+
+### D3 零训练 flow-MSE 基线：与短 rollout 进度零相关
+
+- 109 状态 × 32 候选全量 flow velocity-MSE（t∈{0.2,0.5,0.8} 固定网格、每槽定种子；两处 batch 维修复：predictor_kv 与 conditioner 输出须 expand 到行数——serving 批量推理时天然同批，离线单状态须手动）。
+- **信号状态上 Spearman(−flowmse, 进度) 均值 = +0.020 ≈ 0**；按 min-flow-MSE 挑候选 = native −0.35mm（不优于随机抽）。**免费置信度在干净域短窗口内排不动候选**——A1 学习型打分器若做，其对手不是这个基线在干净域的表现，而是扰动域的它。
+
+### 判读与下一步（待晨会裁决）
+
+预注册字面：D2 未过线。但（a）代理地板效应实证、（b）回合级翻转双向存在，故启动**回合级 oracle 救援试点**（post-hoc、明标）：先多种子筛出本机 native 失败的 (实例,种子) 对，再对每个失败点跑 oracle 回合（每个重规划点 16 候选、每候选以 native 后续续到回合末计成败、取最优执行）——直接测"整回合尺度 best-of-N 能否拯救失败"，这是 A 线生死的更直接判据。同时 C 线（扰动域微调）不依赖此闸门，4090 预算申请照常推进。
+
+### A0 全量首跑事故与修复：horizon 计数器（2026-12-09）
 
 ### W6c：学长对齐清单（草稿，2026-12-09 晨会用）
 
