@@ -705,3 +705,7 @@ macro Hit@1 差 +3.8pt、Hit@5 差 +2.5pt、MRR 差 +2.5pt，全部同向。
 - 基质：RLDS `libero_spatial_no_noops`（本机训练同源数据），任务 0–9 × 每 task 前 10 条演示，转移点 t∈{4,6,8,…}（frame_stride=4，t+1 有效）；预计 ~8–10k 转移。serving 同款预处理（10 帧 [past]+[cur]×9、双视图、量化 state 归一、T5 缓存语言），RLDS 图像按训练原样使用（open-x 存储即已翻转，与客户端 180° 旋转自洽）。
 - 三层定义（预注册要求"实现时定死并记录"，此处定死）：**L1 z** = 编码器全格 token patch-mean；**L2 ẑ** = serving 式 mask 下预测器输出 token patch-mean（对当前帧的想象）；**L3 h** = 动作专家第 12 块（0 起索引 11）隐层在 flow-t0 固定种子噪声输入下的 32 动作 token patch-mean（噪声不含动作信息，感知仅经 predictor_kv 进入）。一次前向同时产出三层，B=8 分块（探针实测 5.31GiB 峰档）。
 - 产出：`d1_features_libero_spatial.npz`（fp16 特征+动作+task/traj/t 索引）。探针协议（42 号原文照搬）：concat(f_t,f_{t+1})→MLP→L2、3k 步 bs512、3 seeds、同任务内 shuffle matched-control Δ、跨任务迁移（task 0–7 训 / 8–9 测）。导出完成后另记结果。
+
+### 环境事件：vjepa-policy 环境的 numpy 钉版与 tensorflow 不兼容（2026-12-08 17:40）
+
+`pip install -e '.[serving]'`（VJEPA-Policy-release 树）把 `vjepa-policy` 环境的 numpy 钉回 **1.26.4**（远端验证过的 serving 组合 NumPy 1.26.4 + PyArrow 17，应保留），但该环境里 11-30 装 RLDS 转换用的 tf 2.21 + ml-dtypes 0.7.0 要求 numpy≥2.0 → `import tensorflow` 当场死（ml_dtypes._ml_dtypes_ext SystemError），tfds 不可用。**处置：不动 serving 契约**，另建专用小环境 `tfreader`（python 3.11 + numpy 2.4.6 + tensorflow-cpu 2.22 + tfds 4.9.10）只负责读 RLDS；D1 管线拆两段：`d1_raw_dump.py`（tfreader，按锁定抽样落原始帧 `d1_raw/*.npz` + task_texts.json）→ `d1_dump_features.py`（vjepa-policy，纯 numpy 读原始帧 + GPU 三层特征）。今后一切 RLDS 读取走 tfreader，勿在 vjepa-policy 环境动 numpy 版本。
