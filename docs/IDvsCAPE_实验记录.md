@@ -690,3 +690,12 @@ macro Hit@1 差 +3.8pt、Hit@5 差 +2.5pt、MRR 差 +2.5pt，全部同向。
 ### W0 完成（2026-12-08 16:29）
 
 检查点三分卷（1,073,741,824 × 2 + 261,432,302 B）经本机代理下载、分卷 SHA 逐一 OK，拼装后终值 **`3498971cd364028a061cedd4d48eec1b91fc65190e702812c4ebac9693b889d6` 与 manifest 一致** ✓，已放入本机 `E:\world_model\vjepa_policy\runs\full_4gpu_seed7_20261202T015921Z\`。至此 Release 四项交付资产（检查点 / T5 缓存 / 冻结编码器 / dataset_stats）本机全部 SHA 核验通过，BASE 目录结构与 manifest 相对路径一致，任何协作者可按 [交付文档](VJEPA_POLICY_HANDOFF.md) 用 `sha256sum -c manifests/vjepa_policy_delivery.sha256` 复核。Release 入口：<https://github.com/yujy-24/CAPE-vs-ID/releases/tag/vjepa-policy-libero-scratch-v1>。
+
+### W1 完成：本机 8G 推理冒烟通过（2026-12-08 17:10）
+
+- **环境**：新建 WSL conda env `libero-eval`（Python 3.11；robosuite 1.4.1 / mujoco 3.2.3 / gym 0.25.2 / numpy 1.26.4 / bddl 3.6.0 / openpi-client 0.1.2 / tyro 1.0.17 / imageio 2.38.2 / opencv 4.11.0.86 / tqdm 4.70.1 / **torch 2.6.0+cpu**，对齐远端 `libero_eval_pip_list.txt`；差异：easydict 1.15 vs 远端 1.9、多了 dill/hydra-core/protobuf 备用件，均为无关于扰项）。两坑入库：① LIBERO 的 setup.py `find_packages()` 在仓库根抓不到真包（包体在 `libero/libero/`、外层无 `__init__.py`），`pip install -e` 得到空映射、`import libero` 必失败（旧 `libero` env 同病）——解法=运行客户端时 `PYTHONPATH=/home/yjy/LIBERO`（仓库根），非源码改动；② `libero.libero.benchmark` 顶层 import torch，仿真环境也要装 CPU 版 torch。
+- **EGL 仿真冒烟**：`MUJOCO_GL=egl` 下 OffScreenRenderEnv 建环境/设初始状态/双相机渲染/步进全通（libero_spatial task0，256×256 uint8 正常范围）——WSL2 + 4070 的 EGL 渲染可用，无需 OSMesa。
+- **端到端策略冒烟**：serve_policy（policy env，bf16 自动从 checkpoint 元数据解析）+ run_libero_client，libero_spatial task0 × 1 episode → **Success: True**，墙钟 33s（含建环境）；客户端 RSS ~2GB。夹爪 −1/+1 口径经补丁后正确。
+- **显存/延迟画像**（probe_batch_scaling.py，同观测 ×N 进 infer_batch=噪声重采样通道）：加载后静态 3.47GiB allocated（nvidia-smi 4978MiB 含上下文）；B=1 rollout 峰值 6294MiB。批量峰值 N=8→5.31GiB、N=16→6.45GiB、**N=32→8.74GiB 超 8.18GiB 物理上限 → 溢出共享内存，单候选 2.9s（30× 劣化）**。本机 N=32 上限=4×8 分块（≈258ms/候选，合计 ≈8.3s/重规划点，离线打分可接受；闭环实时 best-of-N 仍归 4090）。稳态单次推理约 0.5–1s（4090 为 178ms，本机 4070 Laptop 慢 6–10 倍，含首次 kernel 预热）。
+- **零训练多样性信号（D2 前哨）**：同观测 N≥2 候选动作 std/mean|a| ≈ 0.28–0.45，非零——流匹配噪声重采样确实产生实质不同的候选，D2 有信号。max|Δa|=2.0 全部来自夹爪 sign 二值化翻转，符合预期。
+- 服务端健康检查 `curl 127.0.0.1:14001/healthz` → ready；冒烟后已停服务端释放显存。
