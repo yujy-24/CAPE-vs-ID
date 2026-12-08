@@ -709,3 +709,16 @@ macro Hit@1 差 +3.8pt、Hit@5 差 +2.5pt、MRR 差 +2.5pt，全部同向。
 ### 环境事件：vjepa-policy 环境的 numpy 钉版与 tensorflow 不兼容（2026-12-08 17:40）
 
 `pip install -e '.[serving]'`（VJEPA-Policy-release 树）把 `vjepa-policy` 环境的 numpy 钉回 **1.26.4**（远端验证过的 serving 组合 NumPy 1.26.4 + PyArrow 17，应保留），但该环境里 11-30 装 RLDS 转换用的 tf 2.21 + ml-dtypes 0.7.0 要求 numpy≥2.0 → `import tensorflow` 当场死（ml_dtypes._ml_dtypes_ext SystemError），tfds 不可用。**处置：不动 serving 契约**，另建专用小环境 `tfreader`（python 3.11 + numpy 2.4.6 + tensorflow-cpu 2.22 + tfds 4.9.10）只负责读 RLDS；D1 管线拆两段：`d1_raw_dump.py`（tfreader，按锁定抽样落原始帧 `d1_raw/*.npz` + task_texts.json）→ `d1_dump_features.py`（vjepa-policy，纯 numpy 读原始帧 + GPU 三层特征）。今后一切 RLDS 读取走 tfreader，勿在 vjepa-policy 环境动 numpy 版本。
+
+### W2 进行中：原始 dump 完成，特征导出迭代修正后第四次启动（2026-12-08 深夜）
+
+- **原始帧 dump 完成**（tfreader）：100 episodes = 10 任务 × 前 10 条演示，`d1_raw/traj*_task*_demo*.npz` 共 4.6GB（agent/wrist uint8 [N,256,256,3]、state [N,8] f32、action [N,7] f32）；T5 语言缓存 10/10 命中。§二十六上文"t∈{4,6,8,…}"为旧稿笔误——锁定口径实为 **STRIDE=1 全步采样**（t 从 frame_stride=4 起、t+1 有效），否则 (t,t+1) 连续对不成对，违反 42 号协议；以本条为准。
+- `d1_dump_features.py` 四次迭代修正（均为我的外挂脚本 bug，官方代码零 diff）：① clip 帧数 9→10（`[past, cur] + [cur]×(num_frames−2)`）；② state 拼 batch 补 `unsqueeze(0)`；③ T5 缓存 context/mask 补 batch 维（serving 的 `_load_language` 本就 unsqueeze，照抄）；④ 收尾 print 引用未定义变量 `demo_count`。另核对 L3 路径全部 API 面：`ActionExpertBlock.forward(hidden, ctx_k, ctx_v, t_cond, condition_tokens, condition_valid)`、`conditioner(lang, lang_mask, state)→(tokens, valid)`、predictor 调用与 serving libero.py:1118 逐字一致——之前三次失败都死在更早阶段，这段首次实跑。
+- 第四次启动（~23:40，B=8 分块），完成后接 `d1_train_probe.py`（合成数据 dry-run 已过：机制=3 seeds × within/cross × matched-control Δ）。
+
+### W6c：学长对齐清单（草稿，2026-12-09 晨会用）
+
+1. **主线锚定**：CAPE/ID 接入的正式评测主线定为 **LIBERO-Plus**（VLA-Retain arXiv:2610.27698 七维扰动），clean LIBERO 只作平价守门（97.35% 不得显著掉）。三口径=clean 平价 / LIBERO-Plus / 失败富集子集。同类参照：Fast-WAM≈51.5、Next-WAM 72.5（2612.05971）、ResWAM 81.1（2611.19559）——都还是演示监督，我们的区分度=自身后果监督源 + 部署期 best-of-N。
+2. **C 线 4×4090 预算申请**：三臂等预算 20–30k 步（冻结对照 / 42 号 ID 辅助损失 / CAPE 式对比目标），kill line = LIBERO-Plus +≥3pt 且 clean ≤−1pt。微调位置（编码器/预测器/LoRA 条件通路）由 D1 探针结果定，不拍脑袋。
+3. **D1 结果待汇报**：三层 ID 探针（z / ẑ / h）判读直接决定打分器接入位置与 C 线损失挂点——今晨出数。
+4. **本机能力实测边界**：探针/打分头训练/离线 best-of-N 打分（N=32 需 4×8 分块 ≈8.3s/重规划点）本机 8G 可做；闭环实时 best-of-N、C 线微调、LIBERO-Plus 全量归 4090。
