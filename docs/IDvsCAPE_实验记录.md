@@ -716,6 +716,25 @@ macro Hit@1 差 +3.8pt、Hit@5 差 +2.5pt、MRR 差 +2.5pt，全部同向。
 - `d1_dump_features.py` 四次迭代修正（均为我的外挂脚本 bug，官方代码零 diff）：① clip 帧数 9→10（`[past, cur] + [cur]×(num_frames−2)`）；② state 拼 batch 补 `unsqueeze(0)`；③ T5 缓存 context/mask 补 batch 维（serving 的 `_load_language` 本就 unsqueeze，照抄）；④ 收尾 print 引用未定义变量 `demo_count`。另核对 L3 路径全部 API 面：`ActionExpertBlock.forward(hidden, ctx_k, ctx_v, t_cond, condition_tokens, condition_valid)`、`conditioner(lang, lang_mask, state)→(tokens, valid)`、predictor 调用与 serving libero.py:1118 逐字一致——之前三次失败都死在更早阶段，这段首次实跑。
 - 第四次启动（~23:40，B=8 分块），完成后接 `d1_train_probe.py`（合成数据 dry-run 已过：机制=3 seeds × within/cross × matched-control Δ）。
 
+### W2 完成：D1 三层 ID 探针结果（2026-12-09 凌晨定稿）
+
+**导出**：`d1_features_libero_spatial.npz` 54MB，**11,795 行**（10 任务 × 10 演示，B=8 分块全程无 OOM），z/ẑ=1024-d、h=512-d、action 7-d + task/traj/t 索引，全有限值。探针：42 号协议照搬（concat(f_t,f_{t+1})→MLP 2×2048→7 维 L2 输出、3k 步 bs512 Adam 1e-3、seeds {7,43,1004}、within=demo 0–7 训/8–9 测、cross=task 0–7 训/8–9 测、test 同任务内 permute-Y matched-control）。
+
+| 层 | within R² | within Δ | cross R² | cross Δ | cross 掉点 |
+|---|---|---|---|---|---|
+| z（编码器全格） | +0.7685±0.0224 | +1.727 | +0.6584±0.0066 | +1.649 | −11.0pt |
+| ẑ（预测器想象） | +0.8523±0.0083 | +1.769 | +0.7296±0.0306 | +1.736 | −12.3pt |
+| h（专家第12块隐层） | **+0.8949±0.0042** | **+1.814** | **+0.8647±0.0028** | **+1.856** | **−3.0pt** |
+
+（control 全部 ≈ −0.92~−1.01，故 Δ 排序=R² 排序；绝对 R² 依 42 号 App M 教训不作独立证据。n_train≈9.3k / n_test≈2.4k。）
+
+**按 §二十五预注册判读**：
+1. **"ẑ 显著低于 z ⇒ 想象动作盲"分支未触发**：ẑ 两切分均 ≥ z（within +8.4pt / cross +7.1pt，后者约 2.3σ）。但有一个预注册时未列的混杂：ẑ 的输入含 proprio+语言通道（z 是纯视觉 patch-mean），机械臂本态对动作高度预测性——只能下"想象表征**没有丢掉**动作信息"的弱结论，不能下"想象比编码器多携带动作信息"。**结构性动作盲（预测器输入无动作 token，§二十五锚定事实1，代码已核）与表征层动作可解码性是两回事**；反事实敏感性（同状态换动作 ẑ 变不变）本探针测不了，归 A0 分叉实验。
+2. **h 双切分最高且跨任务掉点最小**（cross −3.0pt vs z −11.0 / ẑ −12.3）⇒ 按预注册：**A1 打分器骨干特征挂在专家隐层 h**（第 12 块、flow-t0），其动作信息最具任务通用性——这正是 best-of-N 校验器需要的性质（扰动下换任务布局仍可判）；**C 线 ID 辅助损失挂在专家条件通路**（predictor-KV 消费端/LoRA），而非预测器输出端。
+3. seed 方差：ẑ cross ±0.031 为最大（h ±0.003 最稳）；h 对 ẑ 的 cross 优势 ≈4σ，方向结论稳。
+
+**下一步（预注册顺序）**：D2 多样性闸门（N=32 分块 4×8，失败富集子集 oracle−native，kill line <+5pt 砍 A 线）→ D3 flow velocity-MSE 零训练基线 → A0 分叉标签管线（含分叉确定性检查）。
+
 ### W6c：学长对齐清单（草稿，2026-12-09 晨会用）
 
 1. **主线锚定**：CAPE/ID 接入的正式评测主线定为 **LIBERO-Plus**（VLA-Retain arXiv:2610.27698 七维扰动），clean LIBERO 只作平价守门（97.35% 不得显著掉）。三口径=clean 平价 / LIBERO-Plus / 失败富集子集。同类参照：Fast-WAM≈51.5、Next-WAM 72.5（2612.05971）、ResWAM 81.1（2611.19559）——都还是演示监督，我们的区分度=自身后果监督源 + 部署期 best-of-N。
