@@ -747,6 +747,10 @@ macro Hit@1 差 +3.8pt、Hit@5 差 +2.5pt、MRR 差 +2.5pt，全部同向。
 - **预注册确定性检查全部通过（maxdiff=0.0，逐位一致）**：① chunk-repeat 同种子两次推理完全相同（GPU 推理确定）；② restore-repeat 恢复状态重放两次终态 body_xpos 逐位一致；③ in-place 连续执行 vs 恢复重放逐位一致（`regenerate_obs_from_state` 保真，MuJoCo warmstart 未引入偏差）。**分叉标签无仿真随机性污染，A0 前提成立**，全量 13 实例采集已启动。
 - **筛查首例即关键观察**：task2/ep37 官方 4090 评测**失败**、本机换流噪声种子（SCREEN_SEED 流）**SUCCESS（102 步）**——同一实例不同噪声流结果翻转，重采样余量存在的直接证据；同时说明"失败富集"须按**状态级**（本候选无进展而其他候选有）而非回合级定义，D2 分析按此执行并如实报告。
 
+### A0 全量首跑事故与修复：horizon 计数器（2026-12-09）
+
+全量首跑在实例 1 的第 2 个 fork 处崩溃：`ValueError: executing action in terminated episode`。根因=robosuite `BaseEnv` 的 horizon 记账（LIBERO horizon=1000）在 **mj_state 之外**——fork 的 32 候选 ×16 步全部累进 `env.env.timestep`，累计超 1000 后 `self.done=True`，后续 `env.step` 一律拒绝。修复=fork 时保存 `(timestep, done)`，每次 `regenerate_obs_from_state` 后一并还原（原生回合 ≤230 步永远碰不到 horizon，语义零改变）；此修复只动记账、不动物理，已通过的确定性三项检查不受影响。重启全量采集（~2h）。教训入库：**MuJoCo state 不含 robosuite 层的全部 episode 状态，fork 必须同时还原框架层计数器**。
+
 ### W6c：学长对齐清单（草稿，2026-12-09 晨会用）
 
 1. **主线锚定**：CAPE/ID 接入的正式评测主线定为 **LIBERO-Plus**（VLA-Retain arXiv:2610.27698 七维扰动），clean LIBERO 只作平价守门（97.35% 不得显著掉）。三口径=clean 平价 / LIBERO-Plus / 失败富集子集。同类参照：Fast-WAM≈51.5、Next-WAM 72.5（2612.05971）、ResWAM 81.1（2611.19559）——都还是演示监督，我们的区分度=自身后果监督源 + 部署期 best-of-N。
