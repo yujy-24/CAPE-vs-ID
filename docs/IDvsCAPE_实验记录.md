@@ -699,3 +699,9 @@ macro Hit@1 差 +3.8pt、Hit@5 差 +2.5pt、MRR 差 +2.5pt，全部同向。
 - **显存/延迟画像**（probe_batch_scaling.py，同观测 ×N 进 infer_batch=噪声重采样通道）：加载后静态 3.47GiB allocated（nvidia-smi 4978MiB 含上下文）；B=1 rollout 峰值 6294MiB。批量峰值 N=8→5.31GiB、N=16→6.45GiB、**N=32→8.74GiB 超 8.18GiB 物理上限 → 溢出共享内存，单候选 2.9s（30× 劣化）**。本机 N=32 上限=4×8 分块（≈258ms/候选，合计 ≈8.3s/重规划点，离线打分可接受；闭环实时 best-of-N 仍归 4090）。稳态单次推理约 0.5–1s（4090 为 178ms，本机 4070 Laptop 慢 6–10 倍，含首次 kernel 预热）。
 - **零训练多样性信号（D2 前哨）**：同观测 N≥2 候选动作 std/mean|a| ≈ 0.28–0.45，非零——流匹配噪声重采样确实产生实质不同的候选，D2 有信号。max|Δa|=2.0 全部来自夹爪 sign 二值化翻转，符合预期。
 - 服务端健康检查 `curl 127.0.0.1:14001/healthz` → ready；冒烟后已停服务端释放显存。
+
+### W2 开始：D1 三层 ID 探针特征导出（2026-12-08 17:20）
+
+- 基质：RLDS `libero_spatial_no_noops`（本机训练同源数据），任务 0–9 × 每 task 前 10 条演示，转移点 t∈{4,6,8,…}（frame_stride=4，t+1 有效）；预计 ~8–10k 转移。serving 同款预处理（10 帧 [past]+[cur]×9、双视图、量化 state 归一、T5 缓存语言），RLDS 图像按训练原样使用（open-x 存储即已翻转，与客户端 180° 旋转自洽）。
+- 三层定义（预注册要求"实现时定死并记录"，此处定死）：**L1 z** = 编码器全格 token patch-mean；**L2 ẑ** = serving 式 mask 下预测器输出 token patch-mean（对当前帧的想象）；**L3 h** = 动作专家第 12 块（0 起索引 11）隐层在 flow-t0 固定种子噪声输入下的 32 动作 token patch-mean（噪声不含动作信息，感知仅经 predictor_kv 进入）。一次前向同时产出三层，B=8 分块（探针实测 5.31GiB 峰档）。
+- 产出：`d1_features_libero_spatial.npz`（fp16 特征+动作+task/traj/t 索引）。探针协议（42 号原文照搬）：concat(f_t,f_{t+1})→MLP→L2、3k 步 bs512、3 seeds、同任务内 shuffle matched-control Δ、跨任务迁移（task 0–7 训 / 8–9 测）。导出完成后另记结果。
