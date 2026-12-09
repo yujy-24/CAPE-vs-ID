@@ -831,6 +831,17 @@ macro Hit@1 差 +3.8pt、Hit@5 差 +2.5pt、MRR 差 +2.5pt，全部同向。
 - **4090 启动指令**：按 REMOTE_RUN 复现命令换入口 `python c_line/c_train_entry.py`（同 flags）+ `AUX_ARM={none,id,cape}`；输出 ckpt 含 aux_head.* 键，**评测 serving 前须剥离**（剥离脚本待写）。
 - 待办：GPU 冒烟（GPU 空闲后）→ λ 定标 → 4090 三臂 6k 步试点 → 500 集/臂闭环评测（Spatial×50）。
 
+### C 线 GPU 冒烟通过 + 几何勘误（2026-12-09 午后）
+
+- **几何勘误（重要）**：初版按 launcher 推 256px/512 token/片——**实际 224px 规范格、每片 392 token（n_ctx=392, n_tgt=1568）**，以 checkpoint 自带 serving 的 m_enc/m_pred 实测为准（`[load]` 后打印断言）。aux_heads 常量已改；批帧布局=[B,V,C,T,H,W]（帧在第 3 维）。教训：几何一律从运行时对象取，不从 launcher 参数推。
+- **GPU 冒烟（真 checkpoint 装配 + 合成批 bs=1，8G 满载 100% 跑通）**：
+  - `arm=none`：loss=0、梯度=0（对照组无辅助梯度，sanity ✓）；
+  - `arm=id`：L_aux=0.0122（合成动作 0.1 尺度），梯度到达预测器 ✓；
+  - `arm=cape`：L_aux=8.897，梯度到达预测器 ✓；
+  - 三臂全过，GPU_SMOKE_C_LINE_DONE。
+- **λ 定标修订**：合成批数值不用于定标（分布失真）。预注册流程改为：4090 上先跑 **50 步标定段**（不训练、只累计 L_ID/L_gc 均值），λ_CAPE=λ_ID×(mean_L_ID/mean_L_gc)，数值入日志后才启动正式三臂。λ_ID=0.05 不变。
+- **标签采集暂停/恢复实测**：为腾 GPU 跑冒烟，pkill 暂停（3 npz 完好）→ 冒烟后原命令重启，断点续跑正常（跳过已完成回合）。此"暂停-让路-恢复"模式后续可复用。
+
 ### W6c：学长对齐清单（草稿，2026-12-09 晨会用）
 
 1. **主线锚定**：CAPE/ID 接入的正式评测主线定为 **LIBERO-Plus**（VLA-Retain arXiv:2610.27698 七维扰动），clean LIBERO 只作平价守门（97.35% 不得显著掉）。三口径=clean 平价 / LIBERO-Plus / 失败富集子集。同类参照：Fast-WAM≈51.5、Next-WAM 72.5（2612.05971）、ResWAM 81.1（2611.19559）——都还是演示监督，我们的区分度=自身后果监督源 + 部署期 best-of-N。
