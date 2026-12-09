@@ -9,13 +9,18 @@ PY=$BASE/.venv/bin/python
 BASE_CKPT=$BASE/runs/full_4gpu_seed7_20261202T015921Z/checkpoint_step021360.pt
 MODE=${1:?usage: run_remote.sh calibrate|smoke|train none|id|cape [lambda]}
 ARM=${2:?specify none, id, or cape}
+MICRO_BATCH=${C_BATCH_SIZE:-8}
+ACCUM=${C_GRAD_ACCUM:-4}
+if (( 4 * MICRO_BATCH * ACCUM != 128 )); then
+  echo "Expected 4*C_BATCH_SIZE*C_GRAD_ACCUM=128" >&2; exit 2
+fi
 
 case "$ARM" in none|id|cape) ;; *) echo "unknown arm: $ARM" >&2; exit 2;; esac
 case "$MODE" in
   calibrate)
     [[ "$ARM" != none ]] || { echo 'calibrate id or cape' >&2; exit 2; }
     STEPS=50; LAM=0; EXTRA_ARGS=(--lr 0)
-    export AUX_CALIBRATE=1 AUX_CALIB_ACCUM=4
+    export AUX_CALIBRATE=1 AUX_CALIB_ACCUM=$ACCUM
     ;;
   smoke)
     STEPS=2; LAM=${3:-$( [[ "$ARM" == none ]] && echo 0 || echo 0.05 )}; EXTRA_ARGS=()
@@ -47,7 +52,7 @@ export VJEPA2_ENCODER_CHECKPOINT=$BASE/weights/vjepa2_1_vitl_dist_vitG_384.pt
 export TEXT_EMBEDDING_CACHE=$BASE/cache/libero_t5
 export DATASET_STATS=$BASE/cache/libero_quantile_stats.json
 export CUDA_VISIBLE_DEVICES=0,1,2,3
-export NUM_GPUS=4 BATCH_SIZE=8 GRAD_ACCUM=4 GLOBAL_BATCH_SIZE=128
+export NUM_GPUS=4 BATCH_SIZE=$MICRO_BATCH GRAD_ACCUM=$ACCUM GLOBAL_BATCH_SIZE=128
 export ACTIVATION_CHECKPOINTING_BLOCKS=24 NUM_WORKERS=8 PREFETCH_FACTOR=2
 export SAVE_EVERY=0 SEED=7 MAX_STEPS=$STEPS
 export WANDB_MODE=offline
@@ -56,7 +61,7 @@ export OUTDIR=$BASE/runs/c_line_${MODE}_${ARM}_$(date -u +%Y%m%dT%H%M%SZ)
 mkdir -p "$OUTDIR"
 printf '%s\n' "$OUTDIR" > "$BASE/runs/latest_c_line_${MODE}_${ARM}.txt"
 {
-  printf 'started_at=%s\nmode=%s\narm=%s\nlambda=%s\nsteps=%s\n' "$(date -Is)" "$MODE" "$ARM" "$LAM" "$STEPS"
+  printf 'started_at=%s\nmode=%s\narm=%s\nlambda=%s\nsteps=%s\nbatch_per_gpu=%s\ngrad_accum=%s\n' "$(date -Is)" "$MODE" "$ARM" "$LAM" "$STEPS" "$MICRO_BATCH" "$ACCUM"
   printf 'c_line_commit=%s\n' "$(git -C "$CLINE" rev-parse HEAD)"
   printf 'base_checkpoint=%s\n' "$BASE_CKPT"
 } > "$OUTDIR/status.txt"
