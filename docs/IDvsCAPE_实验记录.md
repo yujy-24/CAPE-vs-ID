@@ -852,3 +852,11 @@ macro Hit@1 差 +3.8pt、Hit@5 差 +2.5pt、MRR 差 +2.5pt，全部同向。
 2. **C 线 4×4090 预算申请**：三臂等预算 20–30k 步（冻结对照 / 42 号 ID 辅助损失 / CAPE 式对比目标），kill line = LIBERO-Plus +≥3pt 且 clean ≤−1pt。微调位置（编码器/预测器/LoRA 条件通路）由 D1 探针结果定，不拍脑袋。
 3. **D1 结果待汇报**：三层 ID 探针（z / ẑ / h）判读直接决定打分器接入位置与 C 线损失挂点——今晨出数。
 4. **本机能力实测边界**：探针/打分头训练/离线 best-of-N 打分（N=32 需 4×8 分块 ≈8.3s/重规划点）本机 8G 可做；闭环实时 best-of-N、C 线微调、LIBERO-Plus 全量归 4090。
+
+### C 线远端训练前代码审计（2026-12-09；三臂正式训练尚未启动）
+
+- 仓库快照 `c_train_entry.py` 原硬编码合作者本机的 `/mnt/e/...` 官方源码路径；现改由必填 `VJEPA_POLICY_RELEASE` 指定远端固定提交。外部辅助代码仍不修改官方 release。
+- 原快照把 `aux_head` 直接挂在 policy 外层；固定官方 `Trainer` 的优化器只收集 predictor/action expert/proprio encoder 参数，保存时也只保存这些模块，因此原样运行会导致辅助头不更新、不保存。现将头注册到 `predictor.aux_head`，使官方优化器和 predictor 检查点均包含它；对照组没有头。`AUX_INIT_CKPT` 原用 predictor-only state 去加载整个 policy，现分别严格载入基线 checkpoint 的 predictor/action expert/proprio 权重，再从新训练步 0 开始。
+- CAPE 的冻结目标 `target_latents` 含 T0..T4 五片，而 `prediction` 只含 T1..T4 四片；原快照共用偏移函数，会把真 T4/T3 错读为 T3/T2。现用 `full_slice_mean` 按完整格索引真目标片。ID 的 predicted slice 索引保持原样。
+- 新增 `vjepa_policy_c_line/run_remote.sh`，用官方 `TRAIN_SCRIPT` 入口运行真实 2 步冒烟、零学习率 50 步标定和三臂 6000 步试点；`calibration_summary.py` 要求 ID/CAPE 各 50 个有效值，计算 λ_CAPE；`export_policy_checkpoint.py` 在评测前移除 predictor 中的辅助头键。冒烟和标定检查点经内部键审计后删除，只保留日志；正式试点只保存最终检查点，避免远端 150GB 共享盘再次接近满额。
+- 以上为**训练前实现修正**，不是已完成的三臂实验结果。当前仅通过 Python/Bash 语法与静态检查；远端真实模型的 2 步冒烟、参数确实更新、50 步标定、6k 步训练及闭环评测仍需逐项验证并入台账。三臂如需降每卡 batch，必须保持 `4×BATCH_SIZE×GRAD_ACCUM=128` 且三臂同拓扑。
