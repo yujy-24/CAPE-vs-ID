@@ -27,6 +27,7 @@ case "$MODE" in
     ;;
   train)
     STEPS=6000; LAM=${3:?pass a calibrated lambda}; EXTRA_ARGS=()
+    export AUX_LOG_EVERY=$(( ACCUM * 10 ))
     ;;
   *) echo "unknown mode: $MODE" >&2; exit 2;;
 esac

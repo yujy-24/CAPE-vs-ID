@@ -44,7 +44,9 @@ bash -n vjepa_policy_c_line/run_remote.sh
    计算 `λ_CAPE=0.05×mean(L_ID)/mean(L_CAPE)`，将值及日志入实验记录。
 3. **6k 步试点**：先 `train none 0`，再 `train id 0.05`，最后
    `train cape <标定 λ>`；每臂一个新输出目录。`SAVE_EVERY=0` 只在结束
-   保存最终检查点，避免 150GB 共享盘中间检查点挤满空间。
+   保存最终检查点，避免 150GB 共享盘中间检查点挤满空间。Trainer 的
+   `loss` 指标记录含加权辅助项的总损失，rank0 每 10 个优化步另记
+   `[aux-train] loss_aux=...` 以便监测；两臂总损失绝对值不能直接比较。
 4. **评测前导出**：ID/CAPE 的原始 predictor checkpoint 带辅助头，
    用 `export_policy_checkpoint.py` 删除 `aux_head.*` 键后另存，供固定
    V-JEPA Policy serving 加载；对照组无需导出。导出需额外约 2.3GB/臂。

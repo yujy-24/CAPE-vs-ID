@@ -168,13 +168,18 @@ class AuxVJEPAPolicy(VJEPAPolicy):
             loss = loss + self.lam * loss_aux
             metrics["loss_aux"] = loss_aux.detach()
             import os
-            if os.environ.get("AUX_CALIBRATE") == "1":
+            calibration = os.environ.get("AUX_CALIBRATE") == "1"
+            log_every = int(os.environ.get("AUX_LOG_EVERY", "0"))
+            if calibration or log_every > 0:
                 import torch.distributed as dist
                 rank = dist.get_rank() if dist.is_available() and dist.is_initialized() else 0
                 accum = int(os.environ.get("AUX_CALIB_ACCUM", "1"))
-                if rank == 0 and (self._aux_step + 1) % accum == 0:
-                    print(f"[aux-calibration] arm={self.aux_arm} "
+                interval = accum if calibration else log_every
+                if rank == 0 and (self._aux_step + 1) % interval == 0:
+                    label = "aux-calibration" if calibration else "aux-train"
+                    print(f"[{label}] arm={self.aux_arm} "
                           f"microstep={self._aux_step + 1} "
                           f"loss_aux={loss_aux.detach().item():.8f}", flush=True)
+        metrics["loss"] = loss.detach()
         self._aux_step += 1
         return loss, metrics
