@@ -816,6 +816,21 @@ macro Hit@1 差 +3.8pt、Hit@5 差 +2.5pt、MRR 差 +2.5pt，全部同向。
 - **主线=C 线三臂**：等预算微调（原配方对照 / 42 号 ID 辅助损失 / CAPE 对比目标），前向通路不改、辅助损失挂点遵循两篇原文设计（D1 探针结果作旁证）；评测=clean LIBERO 平价（97.35 不得显著掉）+ LIBERO-Plus 扰动域 + 探针/打分器可读性三口径；kill line=LIBERO-Plus +≥3pt 且 clean ≤−1pt。
 - **下一步**：重读两篇原文 + 找官方开源代码 → 在 V-JEPA Policy 训练代码上实现两个辅助损失（4090 训练，本机写码+冒烟）。
 
+### C 线实现落地 + CPU 冒烟通过（2026-12-09 午）
+
+预注册设计见 `docs/C线_VJEPA接入设计.md`（76821c8）。实现与验证：
+
+- **代码**（本机 `E:\world_model\vjepa_policy\c_line\`，官方 release 零改动）：
+  - `aux_heads.py`：IDHead（g(ẑ_d,ẑ_{d+1})→4 步动作块 28 维 L2，对 (T1,T2)/(T2,T3)/(T3,T4)→a[8:12]/a[16:20]/a[24:28]）；CAPEHead（动作查询交叉注意分支 k∈{1,2,3}=（ctx+预测片 1..k，剩作 a_{8k}..a_31）→T4 潜变量→g_φ；三分支 {u1,u2,u_T} 逐对对称 InfoNCE，负例=批内他行+自身 T3 时间邻+换动作分支，τ=0.07）。
+  - `aux_policy.py`：AuxVJEPAPolicy=官方 forward 逐行复刻+第三损失项（梯度经 prediction 进预测器共享主干；ctx/target 走官方 no_grad 路径）；AUX_INIT_CKPT 全量续载 step021360（键审计：missing 仅限 aux_head）。
+  - `c_train_entry.py`：类替换注入（`vp.VJEPAPolicy=AuxVJEPAPolicy` 后跑官方 main 原文——保住 `policy_builder is build_vjepa_policy` 的 packed-state 契约检查，argparse/数据路径/启动器全同复现跑）。AUX_ARM/AUX_LAM 环境变量选臂。
+  - `gpu_smoke_c_line.py`：真模型合成批冒烟（**等采集结束 GPU 空闲后跑**）。
+- **CPU 冒烟（已跑，全过）**：形状/损失有限/梯度到达 prediction ✓；slice 连续性布局断言 ✓；容量配平 ID 5.55M vs CAPE 7.66M（1.4×，均<1.3% 主干）。
+- **几何核对**（官方 launcher 逐字）：crop 256/patch16/tubelet2/33 帧窗/past4/stride4 → 10 帧格 T0=(-4,0)ctx + T1..T4 预测；2 视图×256 patch=512 token/片；action 窗 a_0..a_31 与帧 0..32 对齐。
+- **λ 定标流程**（GPU 冒烟时执行）：实测初始化 L_ID 与 L_gc，λ_CAPE=λ_ID×(L_ID_init/L_gc_init)，数值入日志；λ_ID=0.05（42 号联合行平台值）。
+- **4090 启动指令**：按 REMOTE_RUN 复现命令换入口 `python c_line/c_train_entry.py`（同 flags）+ `AUX_ARM={none,id,cape}`；输出 ckpt 含 aux_head.* 键，**评测 serving 前须剥离**（剥离脚本待写）。
+- 待办：GPU 冒烟（GPU 空闲后）→ λ 定标 → 4090 三臂 6k 步试点 → 500 集/臂闭环评测（Spatial×50）。
+
 ### W6c：学长对齐清单（草稿，2026-12-09 晨会用）
 
 1. **主线锚定**：CAPE/ID 接入的正式评测主线定为 **LIBERO-Plus**（VLA-Retain arXiv:2610.27698 七维扰动），clean LIBERO 只作平价守门（97.35% 不得显著掉）。三口径=clean 平价 / LIBERO-Plus / 失败富集子集。同类参照：Fast-WAM≈51.5、Next-WAM 72.5（2612.05971）、ResWAM 81.1（2611.19559）——都还是演示监督，我们的区分度=自身后果监督源 + 部署期 best-of-N。
