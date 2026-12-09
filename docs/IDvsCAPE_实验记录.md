@@ -797,7 +797,14 @@ macro Hit@1 差 +3.8pt、Hit@5 差 +2.5pt、MRR 差 +2.5pt，全部同向。
 
 **特征设计（打分器输入，实现时定死）**：状态侧 h_state（D1 L3 冠军层：专家第 12 块隐层 flow-t0 patch-mean，512-d）与 z_state（编码器全格 patch-mean，1024-d，消融用）；候选侧 h_cand（同层、输入=候选在 t=0.5 加噪后的 token，捕获专家对该候选的处理）+ 原始 chunk（32×7）；flow-MSE（D3）单特征。四臂（本机首版）：direct=MLP(state8⊕chunk)（无表征基线）/ flow=flow-MSE 单特征逻辑回归（免费基线对**全续跑**标签重测）/ h=MLP(h_state⊕h_cand⊕chunk) / z=MLP(z_state⊕h_cand⊕chunk)。cape/id **预训练表征**臂属 C 线基质、本地首版用冻结 h/z 替代其"表征来源"维度，此偏离如实入档。评测：按实例切分（防泄漏），AUC + pick-best 率（对照 oracle 上界与 native 槽 0）+ regret。
 
-### A0 全量首跑事故与修复：horizon 计数器（2026-12-09）
+### A1 训练协议预注册（2026-12-09，结果出来前定死）
+
+- **行粒度**：(重规划点, 候选 j) → success∈{0,1}；16 回合×≤8 点×8 候选 ≈ ≤1024 行。
+- **切分**：**留一任务交叉验证**（LOTO，7 折：任务 2/3/4/5/6/7/9）——测试任务整任务扣留，防任务级泄漏；折内训练含同任务其他回合（如实声明，本试点问的是"臂间相对差"而非跨任务泛化，跨任务版归 4090 全量）。
+- **头**：2×512 GELU MLP→logit，BCE；Adam 1e-3，2k 步 bs256，**3 种子** (7/43/1004) 取预测均值；flow 臂=1 维输入过同一头（等价逻辑回归）。本机小样本版——预注册的 20.1M 头留给 4090 全量，此容量偏离如实入档。
+- **指标**（逐折算再折间均值±std）：行级 AUC；点级 pick-best（打分器 argmax 候选的真实成功率）对照 oracle max 与 native 槽 0；regret=oracle−pick；失败回合子集 pick 值（打分器真正该起作用的地方）。
+- **判读线**：h 臂须同时 (a) pick > native 且 > direct（表征有用），(b) AUC 显著高于 flow（免费置信度不够）。若 h≈z 则"表征来源"维度本地无信号，C 线才有分辨力。
+- 脚本：`vjepa_policy/a1_extract_features.py`（特征）、`a1_train_scorer.py`（训练+评测）；采集见 `a0_full_labels.py`（后台进行中）。
 
 ### W6c：学长对齐清单（草稿，2026-12-09 晨会用）
 
