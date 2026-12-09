@@ -31,24 +31,27 @@ class AuxVJEPAPolicy(VJEPAPolicy):
         self.lam = lam
         self.aux_rng = torch.Generator().manual_seed(aux_seed)
         self._aux_step = 0
-        if aux_arm == "id":
-            self.aux_head = IDHead(dim=1024)
-        elif aux_arm == "cape":
-            self.aux_head = CAPEHead(dim=1024)
         init_ckpt = os.environ.get("AUX_INIT_CKPT", "")
         if init_ckpt:
             payload = torch.load(init_ckpt, map_location="cpu", weights_only=False, mmap=True)
-            state = payload["predictor"] if "predictor" in payload else payload
-            if all(k.startswith("module.") for k in state):
-                state = {k[len("module."):]: v for k, v in state.items()}
-            missing, unexpected = self.load_state_dict(state, strict=False)
-            bad_missing = [k for k in missing if not k.startswith("aux_head.")]
-            if bad_missing or unexpected:
-                raise RuntimeError(
-                    f"AUX_INIT_CKPT mismatch: missing={bad_missing[:5]} unexpected={list(unexpected)[:5]}"
-                )
-            print(f"[aux] init weights loaded from {init_ckpt} "
-                  f"(aux_head freshly initialized, {len(missing)} keys)", flush=True)
+            if not all(key in payload for key in ("predictor", "action_expert")):
+                raise RuntimeError("AUX_INIT_CKPT needs predictor and action_expert blocks")
+            self.predictor.load_state_dict(payload["predictor"], strict=True)
+            self.action_expert.load_state_dict(payload["action_expert"], strict=True)
+            if "proprio_encoder" in payload:
+                self.proprio_encoder.load_state_dict(payload["proprio_encoder"], strict=True)
+            print(f"[aux] loaded predictor/action_expert from {init_ckpt} "
+                  f"at source step={payload.get('step')}; fresh training step=0", flush=True)
+        # The official Trainer optimizes and saves predictor parameters. Register
+        # the auxiliary head inside it so the head trains and survives checkpoints.
+        if aux_arm == "id":
+            self.predictor.aux_head = IDHead(dim=1024)
+        elif aux_arm == "cape":
+            self.predictor.aux_head = CAPEHead(dim=1024)
+
+    @property
+    def aux_head(self):
+        return getattr(self.predictor, "aux_head", None)
 
     def forward(self, batch):
         clips, language, language_mask, masks_enc, masks_pred, action, action_pad, state = batch
@@ -164,5 +167,14 @@ class AuxVJEPAPolicy(VJEPAPolicy):
                 )
             loss = loss + self.lam * loss_aux
             metrics["loss_aux"] = loss_aux.detach()
+            import os
+            if os.environ.get("AUX_CALIBRATE") == "1":
+                import torch.distributed as dist
+                rank = dist.get_rank() if dist.is_available() and dist.is_initialized() else 0
+                accum = int(os.environ.get("AUX_CALIB_ACCUM", "1"))
+                if rank == 0 and (self._aux_step + 1) % accum == 0:
+                    print(f"[aux-calibration] arm={self.aux_arm} "
+                          f"microstep={self._aux_step + 1} "
+                          f"loss_aux={loss_aux.detach().item():.8f}", flush=True)
         self._aux_step += 1
         return loss, metrics

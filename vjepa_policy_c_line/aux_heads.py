@@ -36,6 +36,12 @@ def slice_mean(prediction, d):
     return prediction[:, lo:hi].mean(dim=1)
 
 
+def full_slice_mean(target_latents, d):
+    """[B, 5*392, 1024] full lattice -> depth slice d (T0..T4)."""
+    lo, hi = d * SLICE_TOKENS, (d + 1) * SLICE_TOKENS
+    return target_latents[:, lo:hi].mean(dim=1)
+
+
 class IDHead(nn.Module):
     """g_phi(z_t, z_{t+1}) -> 4-step action block (28-d), 42号 L2 recipe."""
 
@@ -137,13 +143,13 @@ def cape_loss(cape_head, context_latents, prediction, target_latents, action,
     over the triple {u1, u2, u_t}; negatives = other-batch rows of the two
     non-anchor members + own temporal neighbor + swapped-action branch).
 
-    target_latents [B,2048,1024] (officially layer-normed, no-grad);
+    target_latents [B,1960,1024] (T0..T4; layer-normed, no-grad);
     k1 != k2 in {1,2,3}; swap_action [B,32,7] from another row (or None).
     """
     u1 = cape_head.branch(context_latents, prediction, k1, action)
     u2 = cape_head.branch(context_latents, prediction, k2, action)
-    u_t = cape_head.proj(slice_mean(target_latents, Z_T_TARGET_SLICE))
-    u_tn = cape_head.proj(slice_mean(target_latents, TEMPORAL_NEIGHBOR_SLICE))
+    u_t = cape_head.proj(full_slice_mean(target_latents, Z_T_TARGET_SLICE))
+    u_tn = cape_head.proj(full_slice_mean(target_latents, TEMPORAL_NEIGHBOR_SLICE))
 
     def rolled(x):
         return x[torch.roll(torch.arange(len(x), device=x.device), 1)]

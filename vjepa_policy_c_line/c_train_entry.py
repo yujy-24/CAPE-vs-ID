@@ -18,7 +18,9 @@ aux_head.* keys — strip them before serving (see eval notes in the log).
 import os
 import sys
 
-RELEASE = "/mnt/e/world_model/vjepa_policy/VJEPA-Policy-release"
+RELEASE = os.environ.get("VJEPA_POLICY_RELEASE")
+if not RELEASE or not os.path.isfile(os.path.join(RELEASE, "scripts", "train_vjepa_policy.py")):
+    raise SystemExit("Set VJEPA_POLICY_RELEASE to the pinned VJEPA-Policy checkout")
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, RELEASE)
 sys.path.insert(0, HERE)

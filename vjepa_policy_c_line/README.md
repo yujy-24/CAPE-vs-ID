@@ -18,13 +18,51 @@
 - `smoke_aux_heads.py` / `gpu_smoke_c_line.py` — CPU/GPU 冒烟（均已通过；GPU 版需
   checkpoint + T5 缓存路径，见脚本头）。
 
-## 4090 启动（在官方 release @ d0e75c4 根目录，环境按 docs/VJEPA_POLICY_REMOTE_RUN.md）
+## 远端 4×4090 启动（先同步本仓库最新提交）
 
-1. 50 步标定段：跑 `AUX_ARM=id` 与 `AUX_ARM=cape` 各 50 步（不训练），取 L_ID、L_gc
-   均值 → `λ_CAPE = 0.05 × mean_L_ID/mean_L_gc`，数值记入实验日志。
-2. 三臂（同 flags 同 seed）：
-   `AUX_ARM=<arm> AUX_LAM=<λ> AUX_INIT_CKPT=<step021360.pt> python c_train_entry.py <复现命令原 flags>`
-3. 输出 checkpoint 的 "predictor" state 含 `aux_head.*` 键——**评测 serving 前须剥离**
-   （剥离脚本待写，逻辑=删 `aux_head.` 前缀键后另存）。
+`run_remote.sh` 使用 `/root/shared-nvme/vjepa_policy/` 下已有的固定官方代码、
+四套 LeRobot 数据、最终基线检查点、T5 缓存与 quantile stats。脚本通过官方
+`TRAIN_SCRIPT` 入口替换训练脚本；`AUX_INIT_CKPT` 加载 predictor、action expert、
+proprio encoder 权重后从新优化步 0 开始，不使用官方 `--resume`。ID/CAPE 的
+`aux_head` 注册在 predictor 内，所以进入官方优化器及 predictor 检查点；
+对照组不带头。三臂均为全局批 128、seed 7、每卡 B8、累积 4、目标 6000 步。
 
-官方 release 零改动；一切偏离记录于实验日志。
+```bash
+BASE=/root/shared-nvme/vjepa_policy
+cd "$BASE/CAPE-vs-ID"
+git pull --ff-only
+bash -n vjepa_policy_c_line/run_remote.sh
+```
+
+1. **两步真实冒烟**：对照、ID、CAPE 三臂依次跑 `smoke`，核对各自
+   `status.txt` 为 `exit_code=0`，并确认 `aux_head_check.txt` 报
+   `AUX_HEAD_CHECK_OK`。脚本先检查 ID/CAPE checkpoint 的 predictor
+   state 含 `aux_head.*`，随后删除仅供冒烟的检查点，保留日志以节省共享盘。
+2. **真实数据标定**：`calibrate id`、`calibrate cape` 各跑 50 步。
+   实际传给官方入口 `--lr 0`，因此参数不更新；每个优化步记录一次 rank0
+   `loss_aux`。标定检查点检查后删除，保留日志。用 `calibration_summary.py` 要求两组各 50 个值且正常退出，
+   计算 `λ_CAPE=0.05×mean(L_ID)/mean(L_CAPE)`，将值及日志入实验记录。
+3. **6k 步试点**：先 `train none 0`，再 `train id 0.05`，最后
+   `train cape <标定 λ>`；每臂一个新输出目录。`SAVE_EVERY=0` 只在结束
+   保存最终检查点，避免 150GB 共享盘中间检查点挤满空间。
+4. **评测前导出**：ID/CAPE 的原始 predictor checkpoint 带辅助头，
+   用 `export_policy_checkpoint.py` 删除 `aux_head.*` 键后另存，供固定
+   V-JEPA Policy serving 加载；对照组无需导出。导出需额外约 2.3GB/臂。
+
+远端完整命令及状态检查见下方。启动新的长运行前，必须确认当前没有其他训练进程，
+并保留至少一个完整最终 checkpoint 的磁盘余量。
+
+```bash
+BASE=/root/shared-nvme/vjepa_policy
+CLINE="$BASE/CAPE-vs-ID/vjepa_policy_c_line"
+tmux new-session -d -s c_smoke_none "bash '$CLINE/run_remote.sh' smoke none 0"
+# 结束后检查：
+R=$(cat "$BASE/runs/latest_c_line_smoke_none.txt")
+cat "$R/status.txt"
+tail -n 20 "$R/launcher.log"
+```
+
+后续同理依次运行 `smoke id 0.05`、`smoke cape 0.05`；三臂都通过后才
+执行 `calibrate id`、`calibrate cape`，再执行三次 `train`。每次使用不同
+tmux 会话名并等待前一次 `exit_code=0`。GPU 冒烟和标定日志要保存；
+对于未验证的参数、失败或中断要如实记录。官方 release 本体不修改。
